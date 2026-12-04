@@ -13,13 +13,15 @@ Contrôles, sur le zip fait par tools\empaqueter.ps1 :
   - l'exe, lancé avec --extraire-moteur dans un dossier neuf, sort Vaultwarden et son interface web : l'empreinte de
     vaultwarden.exe est celle de embarque.json, web-vault\index.html existe et la version de l'interface web est celle
     de l'épingle ;
+  - avec -DemarrerMoteur, l'exe, lancé avec --essayer-moteur, démarre le vrai Vaultwarden sur un port libre avec un
+    coffre neuf, le voit répondre, l'arrête et libère le port ;
   - l'archive des sources de Vaultwarden (AGPL-3.0), si elle est à côté du zip, a l'empreinte de embarque.json.
 
 Avec -Empreintes <fichier>, et si tous les contrôles passent, écrit le bloc « Empreintes SHA-256 » des notes de la
 release : celle du zip, celle de l'exe (que la mise à jour de la 0.8.x lit dans les notes) et celle des sources de
 Vaultwarden, qui doivent alors être à côté du zip.
 
-Code de retour non nul au premier contrôle qui échoue. Ne lance l'exe que pour ses diagnostics, sans fenêtre.
+Code de retour non nul au premier contrôle qui échoue. Ne lance l'exe que pour ses diagnostics, sans fenêtre (et, avec -DemarrerMoteur, le Vaultwarden qu'il embarque).
 
     .\tools\verifier-vaultwarden.ps1
     .\tools\verifier-vaultwarden.ps1 -Zip .work\release\Aria-Vault-0.9.0.zip -Vaultwarden .work\vaultwarden
@@ -32,13 +34,17 @@ Le dossier de tools\vaultwarden.ps1. Défaut : .work\vaultwarden.
 
 .PARAMETER Empreintes
 Le fichier où écrire le bloc d'empreintes des notes de la release (Markdown). Sans lui, rien n'est écrit.
+
+.PARAMETER DemarrerMoteur
+Lance aussi, pour de bon, le Vaultwarden de l'exe : `Aria-Vault.exe --essayer-moteur` le sort dans un dossier neuf, le démarre sur un port libre avec un coffre neuf, attend sa réponse puis l'arrête. À réserver à un exe qui embarque le vrai Vaultwarden (la release) : avec un moteur factice, ce contrôle échoue.
 #>
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
     [string]$Zip = '',
     [string]$Vaultwarden = '',
-    [string]$Empreintes = ''
+    [string]$Empreintes = '',
+    [switch]$DemarrerMoteur
 )
 
 Set-StrictMode -Version Latest
@@ -151,6 +157,30 @@ try {
                     Controler "version de l'interface web sortie : celle de l'épingle" ("v$($note.interfaceWeb.version)" -eq $epingle.webVault.version) "(sortie $($note.interfaceWeb.version), épingle $($epingle.webVault.version))"
                 }
                 else { Controler "l'exe a écrit extraction.json" $false }
+            }
+        }
+
+        # Le vrai Vaultwarden, lancé par l'exe : il démarre, répond, s'arrête, le port est libéré.
+        if ($DemarrerMoteur) {
+            $dossierEssai = Join-Path $dossier 'essai'
+            $processus = Start-Process -FilePath $exe -ArgumentList '--essayer-moteur', "`"$dossierEssai`"" -PassThru -WindowStyle Hidden
+            $fini = $processus.WaitForExit(240000)
+            if (-not $fini) {
+                try { $processus.Kill() } catch { Write-Verbose "L'exe est déjà arrêté : $($_.Exception.Message)" }
+                Controler "l'exe démarre Vaultwarden (--essayer-moteur) en moins de 4 minutes" $false
+            }
+            else {
+                $fichierEssai = Join-Path $dossierEssai 'essai.json'
+                $essai = $null
+                if (Test-Path -LiteralPath $fichierEssai -PathType Leaf) { $essai = Get-Content -LiteralPath $fichierEssai -Raw -Encoding UTF8 | ConvertFrom-Json }
+                Controler "l'exe démarre Vaultwarden (--essayer-moteur, code de sortie $($processus.ExitCode))" ($processus.ExitCode -eq 0) $(if ($essai -and $essai.erreur) { "(" + $essai.erreur + ")" } else { '' })
+                if ($essai) {
+                    foreach ($ligne in $essai.journal) { Write-Host "       $ligne" }
+                    Controler 'Vaultwarden a répondu à /alive puis a été arrêté' ([bool]$essai.ok -and [bool]$essai.arrete)
+                    Controler 'le port local est libre après l''arrêt' ([bool]$essai.portLibereALArret)
+                    Controler 'Vaultwarden a été rattaché à l''exe (il ne survit pas à un plantage)' ([bool]$essai.rattache)
+                }
+                else { Controler "l'exe a écrit essai.json" $false }
             }
         }
     }
