@@ -12,6 +12,10 @@ Contrôles, sur le zip fait par tools\empaqueter.ps1 :
     propres octets sont celles de embarque.json (la préparation) et celle de l'épingle pour l'interface web ;
   - l'archive des sources de Vaultwarden (AGPL-3.0), si elle est à côté du zip, a l'empreinte de embarque.json.
 
+Avec -Empreintes <fichier>, et si tous les contrôles passent, écrit le bloc « Empreintes SHA-256 » des notes de la
+release : celle du zip, celle de l'exe (que la mise à jour de la 0.8.x lit dans les notes) et celle des sources de
+Vaultwarden, qui doivent alors être à côté du zip.
+
 Code de retour non nul au premier contrôle qui échoue. Ne lance l'exe que pour son diagnostic, sans fenêtre.
 
     .\tools\verifier-vaultwarden.ps1
@@ -22,12 +26,16 @@ Le zip à vérifier. Défaut : .work\release\Aria-Vault-<version>.zip, la versio
 
 .PARAMETER Vaultwarden
 Le dossier de tools\vaultwarden.ps1. Défaut : .work\vaultwarden.
+
+.PARAMETER Empreintes
+Le fichier où écrire le bloc d'empreintes des notes de la release (Markdown). Sans lui, rien n'est écrit.
 #>
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
     [string]$Zip = '',
-    [string]$Vaultwarden = ''
+    [string]$Vaultwarden = '',
+    [string]$Empreintes = ''
 )
 
 Set-StrictMode -Version Latest
@@ -54,6 +62,9 @@ foreach ($chemin in $Zip, (Join-Path $Vaultwarden 'embarque.json')) {
 }
 $releve = Get-Content -LiteralPath (Join-Path $Vaultwarden 'embarque.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $epingle = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'vaultwarden.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+
+$empreinteExe = ''
+$empreinteSources = ''
 
 Write-Host "Zip : $Zip"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -87,6 +98,7 @@ try {
     try {
         $exe = Join-Path $dossier 'Aria-Vault.exe'
         [IO.Compression.ZipFileExtensions]::ExtractToFile($entreeExe, $exe)
+        $empreinteExe = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
 
         $minimum = (Get-Item -LiteralPath (Join-Path $Vaultwarden 'vaultwarden.exe.gz')).Length +
             (Get-Item -LiteralPath (Join-Path $Vaultwarden 'web-vault.tar.gz')).Length
@@ -123,11 +135,28 @@ if (Test-Path -LiteralPath $sources -PathType Leaf) {
     $empreinteSources = (Get-FileHash -LiteralPath $sources -Algorithm SHA256).Hash.ToLowerInvariant()
     Controler "l'archive des sources de Vaultwarden a l'empreinte de la préparation" ($empreinteSources -eq $releve.sources.sha256)
 }
+elseif ($Empreintes) { Controler "les sources $($releve.sources.nom) sont à côté du zip" $false }
 else { Write-Host "  (les sources $($releve.sources.nom) ne sont pas à côté du zip : non contrôlées)" }
 
 if ($echecs.Count -gt 0) {
     Write-Host "Échec : $($echecs.Count) contrôle(s)." -ForegroundColor Red
     exit 1
+}
+if ($Empreintes) {
+    # Le bloc des notes : une ligne « empreinte  nom » par fichier, comme sha256sum. La mise à jour de la 0.8.x cherche
+    # celle de « Aria-Vault.exe » et celle du zip ; les sources de Vaultwarden (AGPL-3.0) y sont aussi.
+    $empreinteZip = (Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    $bloc = @(
+        '## Empreintes SHA-256',
+        '',
+        '```text',
+        "$empreinteZip  $(Split-Path -Leaf $Zip)",
+        "$empreinteExe  Aria-Vault.exe (dans le zip)",
+        "$empreinteSources  $($releve.sources.nom)",
+        '```'
+    )
+    [IO.File]::WriteAllText($Empreintes, (($bloc -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
+    Write-Host "Empreintes écrites dans $Empreintes"
 }
 Write-Host 'Tous les contrôles passent.' -ForegroundColor Cyan
 exit 0
