@@ -9,6 +9,7 @@ mod commandes;
 mod disque;
 mod moteur;
 mod parametres;
+mod releve;
 mod reprise;
 mod vaultwarden;
 
