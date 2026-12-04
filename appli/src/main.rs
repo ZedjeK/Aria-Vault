@@ -7,6 +7,7 @@
 
 mod commandes;
 mod disque;
+mod vaultwarden;
 
 use aria_coeur::fenetre::{self, Appli};
 use aria_coeur::identite::Identite;
@@ -27,6 +28,11 @@ const IDENTITE: Identite = Identite {
 };
 
 fn main() {
+    // Avant tout le reste, sans fenêtre : `Aria-Vault.exe --versions-embarquees <fichier>` écrit ce que l'exe
+    // embarque. La release s'en sert pour vérifier l'exe qu'elle livre.
+    if let Some(code) = vaultwarden::diagnostic(std::env::args_os().skip(1)) {
+        std::process::exit(code);
+    }
     fenetre::lancer(
         IDENTITE,
         Appli::new(

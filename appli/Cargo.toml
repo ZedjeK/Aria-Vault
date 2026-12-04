@@ -19,6 +19,9 @@ tauri-build = { version = "2.7.6", features = [] }
 # la dépendance git du dépôt modèle, épinglée par le tag de sa version.
 aria-coeur = { git = "https://github.com/ZedjeK/Aria-Modele", tag = "v2.2.0", features = ["fenetre"] }
 serde = { version = "1.0.229", features = ["derive"] }
+# Le relevé de ce que l'exe embarque (src/vaultwarden.rs) : mêmes versions que le socle, aucune crate de plus dans l'exe.
+serde_json = "1.0.154"
+sha2 = "0.11.1"
 tauri = { version = "2.12.7", features = ["tray-icon"] }
 
 [target.'cfg(windows)'.dependencies]

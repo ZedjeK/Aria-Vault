@@ -1,0 +1,133 @@
+﻿<#
+.SYNOPSIS
+Vérifie que le zip de la version embarque bien le Vaultwarden préparé par tools\vaultwarden.ps1.
+
+.DESCRIPTION
+Contrôles, sur le zip fait par tools\empaqueter.ps1 :
+  - le zip est à plat (aucune entrée avec un chemin) : l'installeur de la 0.8.x ne lit pas autre chose ;
+  - il contient Aria-Vault.exe, fichiers.txt, BUILDINFO.txt et les deux textes de licence de Vaultwarden et de son
+    interface web, et fichiers.txt les liste tous ;
+  - l'exe est assez gros pour contenir Vaultwarden et son interface web ;
+  - l'exe, lancé avec --versions-embarquees, dit ce qu'il embarque, et les empreintes SHA-256 qu'il recalcule sur ses
+    propres octets sont celles de embarque.json (la préparation) et celle de l'épingle pour l'interface web ;
+  - l'archive des sources de Vaultwarden (AGPL-3.0), si elle est à côté du zip, a l'empreinte de embarque.json.
+
+Code de retour non nul au premier contrôle qui échoue. Ne lance l'exe que pour son diagnostic, sans fenêtre.
+
+    .\tools\verifier-vaultwarden.ps1
+    .\tools\verifier-vaultwarden.ps1 -Zip .work\release\Aria-Vault-0.9.0.zip -Vaultwarden .work\vaultwarden
+
+.PARAMETER Zip
+Le zip à vérifier. Défaut : .work\release\Aria-Vault-<version>.zip, la version venant de tools\version.ps1.
+
+.PARAMETER Vaultwarden
+Le dossier de tools\vaultwarden.ps1. Défaut : .work\vaultwarden.
+#>
+#Requires -Version 5.1
+[CmdletBinding()]
+param(
+    [string]$Zip = '',
+    [string]$Vaultwarden = ''
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$racine = Split-Path -Parent $PSScriptRoot
+if (-not $Zip) {
+    $version = "$(& (Join-Path $PSScriptRoot 'version.ps1') | Select-Object -Last 1)".Trim()
+    $Zip = Join-Path $racine ".work\release\Aria-Vault-$version.zip"
+}
+if (-not $Vaultwarden) { $Vaultwarden = Join-Path $racine '.work\vaultwarden' }
+
+$echecs = New-Object Collections.Generic.List[string]
+function Controler([string]$quoi, [bool]$ok, [string]$detail = '') {
+    if ($ok) { Write-Host "  ok   $quoi" }
+    else {
+        Write-Host "  ECHEC $quoi $detail" -ForegroundColor Red
+        $script:echecs.Add($quoi)
+    }
+}
+
+foreach ($chemin in $Zip, (Join-Path $Vaultwarden 'embarque.json')) {
+    if (-not (Test-Path -LiteralPath $chemin -PathType Leaf)) { throw "$chemin est introuvable." }
+}
+$releve = Get-Content -LiteralPath (Join-Path $Vaultwarden 'embarque.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$epingle = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'vaultwarden.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+
+Write-Host "Zip : $Zip"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Zip).Path)
+try {
+    $noms = @($archive.Entries | ForEach-Object { $_.FullName })
+    $avecChemin = @($noms | Where-Object { $_ -match '[\\/:]' })
+    Controler 'le zip est à plat (aucune entrée avec un chemin)' ($avecChemin.Count -eq 0) ($avecChemin -join ', ')
+
+    foreach ($nom in 'Aria-Vault.exe', 'fichiers.txt', 'BUILDINFO.txt', 'LICENCE-Vaultwarden-AGPL-3.0.txt', 'LICENCE-interface-web-GPL-3.0.txt') {
+        Controler "$nom est dans le zip" ($noms -contains $nom)
+    }
+    $entreeListe = $archive.Entries | Where-Object { $_.FullName -eq 'fichiers.txt' } | Select-Object -First 1
+    if ($entreeListe) {
+        $lecteur = New-Object IO.StreamReader($entreeListe.Open(), [Text.Encoding]::UTF8)
+        try { $listes = @($lecteur.ReadToEnd() -split "`r?`n" | Where-Object { $_ }) } finally { $lecteur.Dispose() }
+        $absents = @($noms | Where-Object { $_ -ne 'fichiers.txt' -and $listes -notcontains $_ })
+        Controler 'fichiers.txt liste tous les fichiers du zip' ($absents.Count -eq 0) ($absents -join ', ')
+    }
+
+    $entreeExe = $archive.Entries | Where-Object { $_.FullName -eq 'Aria-Vault.exe' } | Select-Object -First 1
+    if (-not $entreeExe) {
+        # Un résultat de vérification, pas une erreur d'usage : le constat est déjà affiché, le code de retour dit le reste.
+        Write-Host "Échec : Aria-Vault.exe est absent du zip, rien à vérifier de plus ($($echecs.Count) contrôle(s) en échec)." -ForegroundColor Red
+        exit 1
+    }
+
+    # L'exe, sorti du zip dans un dossier neuf, pour être lancé tel qu'il est livré.
+    $dossier = Join-Path ([IO.Path]::GetTempPath()) ("aria-vault-verif-" + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $dossier | Out-Null
+    try {
+        $exe = Join-Path $dossier 'Aria-Vault.exe'
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($entreeExe, $exe)
+
+        $minimum = (Get-Item -LiteralPath (Join-Path $Vaultwarden 'vaultwarden.exe.gz')).Length +
+            (Get-Item -LiteralPath (Join-Path $Vaultwarden 'web-vault.tar.gz')).Length
+        $taille = (Get-Item -LiteralPath $exe).Length
+        Controler "l'exe contient Vaultwarden ($([math]::Round($taille / 1MB, 1)) Mo, au moins $([math]::Round($minimum / 1MB, 1)) Mo)" ($taille -gt $minimum)
+
+        $fichierReleve = Join-Path $dossier 'releve.json'
+        $processus = Start-Process -FilePath $exe -ArgumentList '--versions-embarquees', "`"$fichierReleve`"" -PassThru -WindowStyle Hidden
+        $fini = $processus.WaitForExit(120000)
+        if (-not $fini) {
+            try { $processus.Kill() } catch { Write-Verbose "L'exe est déjà arrêté : $($_.Exception.Message)" }
+            Controler "l'exe répond à --versions-embarquees en moins de 2 minutes" $false
+        }
+        else {
+            Controler "l'exe répond à --versions-embarquees (code de sortie $($processus.ExitCode))" ($processus.ExitCode -eq 0)
+            if ($processus.ExitCode -eq 0 -and (Test-Path -LiteralPath $fichierReleve -PathType Leaf)) {
+                $dit = Get-Content -LiteralPath $fichierReleve -Raw -Encoding UTF8 | ConvertFrom-Json
+                Controler 'l''exe dit qu''il embarque Vaultwarden' ([bool]$dit.embarque)
+                Controler 'empreinte du moteur : celle de la préparation' ($dit.moteur.sha256 -eq $releve.vaultwarden.sha256Gz) "(exe $($dit.moteur.sha256), préparation $($releve.vaultwarden.sha256Gz))"
+                Controler "empreinte de l'interface web : celle de la préparation" ($dit.interfaceWeb.sha256 -eq $releve.interfaceWeb.sha256) "(exe $($dit.interfaceWeb.sha256), préparation $($releve.interfaceWeb.sha256))"
+                Controler "empreinte de l'interface web : celle de l'épingle" ($dit.interfaceWeb.sha256 -eq $epingle.webVault.sha256)
+                Controler 'version de Vaultwarden : celle de l''épingle' ($dit.preparation.vaultwarden.version -eq $epingle.vaultwarden.version -and $dit.preparation.vaultwarden.commit -eq $epingle.vaultwarden.commit)
+            }
+            else { Controler "le diagnostic de l'exe a écrit son relevé" $false }
+        }
+    }
+    finally { Remove-Item -LiteralPath $dossier -Recurse -Force -ErrorAction SilentlyContinue }
+}
+finally { $archive.Dispose() }
+
+# Les sources exactes (AGPL-3.0), jointes à la release à côté du zip : seulement si elles y sont.
+$sources = Join-Path (Split-Path -Parent (Resolve-Path -LiteralPath $Zip).Path) $releve.sources.nom
+if (Test-Path -LiteralPath $sources -PathType Leaf) {
+    $empreinteSources = (Get-FileHash -LiteralPath $sources -Algorithm SHA256).Hash.ToLowerInvariant()
+    Controler "l'archive des sources de Vaultwarden a l'empreinte de la préparation" ($empreinteSources -eq $releve.sources.sha256)
+}
+else { Write-Host "  (les sources $($releve.sources.nom) ne sont pas à côté du zip : non contrôlées)" }
+
+if ($echecs.Count -gt 0) {
+    Write-Host "Échec : $($echecs.Count) contrôle(s)." -ForegroundColor Red
+    exit 1
+}
+Write-Host 'Tous les contrôles passent.' -ForegroundColor Cyan
+exit 0
