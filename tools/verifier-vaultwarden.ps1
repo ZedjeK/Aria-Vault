@@ -15,6 +15,10 @@ Contrôles, sur le zip fait par tools\empaqueter.ps1 :
     de l'épingle ;
   - avec -DemarrerMoteur, l'exe, lancé avec --essayer-moteur, démarre le vrai Vaultwarden sur un port libre avec un
     coffre neuf, le voit répondre, l'arrête et libère le port ;
+  - l'exe, lancé avec --essayer-reprise sur un dossier de la 0.8.x fabriqué (jeton chiffré par DPAPI sans entropie,
+    comme la 0.8.x), le reprend : le jeton est relu avec la protection du socle, les réglages sont écrits,
+    config.json et le coffre n'ont pas bougé, le coffre est copié à part, et le jeton n'est en clair dans aucun
+    fichier ;
   - l'archive des sources de Vaultwarden (AGPL-3.0), si elle est à côté du zip, a l'empreinte de embarque.json.
 
 Avec -Empreintes <fichier>, et si tous les contrôles passent, écrit le bloc « Empreintes SHA-256 » des notes de la
@@ -182,6 +186,45 @@ try {
                 }
                 else { Controler "l'exe a écrit essai.json" $false }
             }
+        }
+        # La reprise des données de la 0.8.x, jouée par l'exe sur un dossier fabriqué : le jeton y est chiffré comme la
+        # 0.8.x le faisait (DPAPI sans entropie). L'exe doit le relire, le ranger avec la protection du socle, ne rien
+        # changer à config.json ni à data\, copier le coffre à part, et ne laisser le jeton en clair nulle part.
+        Add-Type -AssemblyName System.Security
+        $dossierReprise = Join-Path $dossier 'reprise\.Aria-Vault'
+        New-Item -ItemType Directory -Path (Join-Path $dossierReprise 'data') -Force | Out-Null
+        $jetonEssai = 'jeton-d-essai-' + [Guid]::NewGuid().ToString('N')
+        $blocEssai = [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($jetonEssai), $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+        $configEssai = [ordered]@{ domaine = 'coffre.exemple.org'; jetonDuckDNS = [Convert]::ToBase64String($blocEssai); inscriptions = $false }
+        $utf8SansBom = New-Object Text.UTF8Encoding($false)
+        [IO.File]::WriteAllText((Join-Path $dossierReprise 'config.json'), ($configEssai | ConvertTo-Json), $utf8SansBom)
+        [IO.File]::WriteAllText((Join-Path $dossierReprise 'data\db.sqlite3'), 'base d''essai', $utf8SansBom)
+        $avantConfig = (Get-FileHash -LiteralPath (Join-Path $dossierReprise 'config.json') -Algorithm SHA256).Hash
+        $avantBase = (Get-FileHash -LiteralPath (Join-Path $dossierReprise 'data\db.sqlite3') -Algorithm SHA256).Hash
+        $fichierReprise = Join-Path $dossier 'rapport-reprise.json'
+        $processus = Start-Process -FilePath $exe -ArgumentList '--essayer-reprise', "`"$dossierReprise`"", "`"$fichierReprise`"" -PassThru -WindowStyle Hidden
+        $fini = $processus.WaitForExit(120000)
+        if (-not $fini) {
+            try { $processus.Kill() } catch { Write-Verbose "L'exe est déjà arrêté : $($_.Exception.Message)" }
+            Controler "l'exe reprend les données de la 0.8.x (--essayer-reprise) en moins de 2 minutes" $false
+        }
+        else {
+            $rapport = $null
+            if (Test-Path -LiteralPath $fichierReprise -PathType Leaf) { $rapport = Get-Content -LiteralPath $fichierReprise -Raw -Encoding UTF8 | ConvertFrom-Json }
+            Controler "l'exe reprend les données de la 0.8.x (--essayer-reprise, code de sortie $($processus.ExitCode))" ($processus.ExitCode -eq 0) $(if ($rapport -and $rapport.erreur) { "(" + $rapport.erreur + ")" } else { '' })
+            if ($rapport -and $rapport.ok) {
+                Controler 'la reprise n''a rien laissé de côté' (@($rapport.bilan.nonRepris).Count -eq 0) ($rapport.bilan.nonRepris -join ' | ')
+                Controler 'le jeton chiffré à l''ancienne est relu avec la protection du socle' ([bool]$rapport.secretsLisibles.'dns-identifiants')
+                Controler 'les réglages de l''appli sont écrits' ([bool]$rapport.reglagesAppliPresents)
+                Controler 'config.json et le coffre n''ont pas bougé' (((Get-FileHash -LiteralPath (Join-Path $dossierReprise 'config.json') -Algorithm SHA256).Hash -eq $avantConfig) -and ((Get-FileHash -LiteralPath (Join-Path $dossierReprise 'data\db.sqlite3') -Algorithm SHA256).Hash -eq $avantBase))
+                $copies = @(Get-ChildItem -LiteralPath (Join-Path $dossierReprise 'sauvegardes') -Directory -Filter 'reprise-*' -ErrorAction SilentlyContinue)
+                $copieBase = ''
+                if ($copies.Count -eq 1) { $copieBase = Join-Path $copies[0].FullName 'data\db.sqlite3' }
+                Controler 'le coffre est copié à part avant toute écriture' ($copieBase -and (Test-Path -LiteralPath $copieBase -PathType Leaf) -and ((Get-FileHash -LiteralPath $copieBase -Algorithm SHA256).Hash -eq $avantBase))
+                $enClair = @(Get-ChildItem -LiteralPath $dossierReprise -Recurse -File | Where-Object { [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($_.FullName)).Contains($jetonEssai) })
+                Controler 'le jeton n''est en clair dans aucun fichier' ($enClair.Count -eq 0) (($enClair | ForEach-Object { $_.Name }) -join ', ')
+            }
+            else { Controler "l'exe a écrit un rapport de reprise réussi" $false }
         }
     }
     finally { Remove-Item -LiteralPath $dossier -Recurse -Force -ErrorAction SilentlyContinue }

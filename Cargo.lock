@@ -52,6 +52,7 @@ name = "aria-appli"
 version = "0.1.0"
 dependencies = [
  "aria-coeur",
+ "base64 0.23.1",
  "flate2",
  "serde",
  "serde_json",
