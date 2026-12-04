@@ -10,7 +10,7 @@ le README, `docs/ARCHITECTURE.md` et le code : ce qui n'a pas pu y être lu rest
 | Nom | Aria Vault (dépôt et exe : `Aria-Vault`) |
 | Promesse | Ton coffre de mots de passe Vaultwarden, en HTTPS, dans un seul exe Windows. |
 | Élément orange du logo | une mallette blindée |
-| Fond animé | à renseigner : motif, ce qui est aléatoire, nombre par défaut |
+| Fond animé | des blocs chiffrés cyan glissent d'un bord à l'autre de la zone principale et se verrouillent en cadenas orange à l'arrivée ; position, phase et vitesse tirées au hasard à chaque passage ; 24 blocs par défaut (minimum 8, maximum 60) |
 | Stack | Go 1.26, Wails v3 (bêta) ; Vaultwarden et son interface web embarqués dans l'exe |
 | Droits administrateur | non ; seule l'autorisation du pare-feu Windows (réseaux privés) peut demander une confirmation |
 | Démarrage automatique | oui, proposé : lancement silencieux à l'ouverture de session, avec icône de notification |
@@ -22,6 +22,6 @@ le README, `docs/ARCHITECTURE.md` et le code : ce qui n'a pas pu y être lu rest
 | Écritures hors du dossier de données | `%LOCALAPPDATA%\AriaVault` : Vaultwarden et l'interface web réextraits et vérifiés à chaque démarrage, cache de la fenêtre, fichier de relève (**écart au contrat**, qui ne permet rien dans `%LOCALAPPDATA%`) ; l'entrée de démarrage automatique ; l'enregistrement DNS chez le fournisseur choisi ; l'autorisation du pare-feu |
 | Connexions sortantes | le fournisseur DNS choisi (DuckDNS, Cloudflare, OVHcloud ou deSEC), Let's Encrypt, des résolveurs DNS publics, GitHub (vérification et téléchargement des mises à jour) ; si tu les actives : le relais push de Bitwarden et ta messagerie. Aucune télémétrie |
 | Composants tiers embarqués | Vaultwarden (AGPL-3.0, sources exactes jointes à chaque release), l'interface web Bitwarden (bw_web_builds), les bibliothèques Go compilées dans l'exe : voir `LICENCES-TIERS.txt` |
-| Réussite de la v0.1 | à renseigner |
+| Réussite de la première version sur le socle (0.9.0, plus récente que la 0.8.x pour que la mise à jour intégrée l'offre) | depuis une v0.8 réelle : (1) la mise à jour se fait par le bouton « Installer » ; (2) la configuration et les secrets sont repris sans ressaisie, sur place dans `%USERPROFILE%\.Aria-Vault`, le coffre (`data\`) restant où il est ; (3) l'appli Bitwarden d'un téléphone se synchronise sans être reconfigurée ; (4) une sauvegarde chiffrée de la v0.8 se restaure |
 
 Les lignes « à renseigner » se complètent avant la première ligne de code.
