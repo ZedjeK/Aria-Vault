@@ -7,6 +7,7 @@
 
 mod commandes;
 mod disque;
+mod dns;
 mod moteur;
 mod parametres;
 mod releve;
