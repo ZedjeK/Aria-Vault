@@ -1,4 +1,6 @@
-# Mises à jour automatiques : une PR par semaine et par écosystème, les petites montées groupées.
+# Mises à jour automatiques : une PR par semaine et par écosystème, 5 ouvertes au plus, les petites montées groupées.
+# Une nouvelle version d'action n'est proposée qu'après 7 jours : le temps qu'une version piégée soit repérée et
+# retirée. Les correctifs de sécurité ne sont pas concernés par ce délai.
 # Désactivable en supprimant ce fichier.
 version: 2
 updates:
@@ -6,29 +8,36 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       mises-a-jour-mineures:
         update-types: ["minor", "patch"]
-  - package-ecosystem: "gomod"
-    directory: "/src"
+  - package-ecosystem: "cargo"
+    directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
-    groups:
-      mises-a-jour-mineures:
-        update-types: ["minor", "patch"]
+    # Le socle (aria-coeur, par le tag du dépôt modèle) se monte avec le paquet de l'interface, par le workflow
+    # « Monter le socle » : jamais seul.
     ignore:
-      # Wails v3 est encore en bêta : le module Go et le runtime JS montent ensemble, à la main.
-      - dependency-name: "github.com/wailsapp/wails/v3"
+      - dependency-name: "aria-coeur"
+    groups:
+      cargo-mineures:
+        update-types: ["minor", "patch"]
   - package-ecosystem: "npm"
-    directory: "/src/frontend"
+    directory: "/interface"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
-    groups:
-      mises-a-jour-mineures:
-        update-types: ["minor", "patch"]
+    # Le paquet du socle se monte avec la crate, par le workflow « Monter le socle ».
     ignore:
-      # Wails v3 est encore en bêta : le module Go et le runtime JS montent ensemble, à la main.
-      - dependency-name: "@wailsio/runtime"
+      - dependency-name: "aria-interface"
+    groups:
+      npm-mineures:
+        update-types: ["minor", "patch"]

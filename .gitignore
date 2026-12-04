@@ -1,12 +1,14 @@
-# Binaires produits
+# Socle commun des applis Aria
 *.exe
 /.work/
+/.build_cache/
+.env
+*.syso
+node_modules/
+dist/
 
-# Vaultwarden embarqué, produit par build.ps1
-src/internal/vaultwarden/assets/*.gz
-src/internal/vaultwarden/assets/version.txt
-
-# Interface et ressources générées
-src/frontend/node_modules/
-src/frontend/dist/
-src/*.syso
+# Rust et Tauri
+target/
+appli/gen/
+# Permissions écrites par tauri-build à chaque compilation
+appli/permissions/
