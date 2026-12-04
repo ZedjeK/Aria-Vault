@@ -1,0 +1,35 @@
+# Le socle commun des applis Aria : les fichiers que toute appli garde identiques à ceux du dépôt modèle.
+#
+# .\tools\verifier-socle.ps1 compare ces fichiers à ceux du modèle et dit lesquels sont en retard.
+#
+# N'entrent ici que des fichiers que init.ps1 laisse tels quels : ni marqueur à remplir, ni bloc de stack. Les tests
+# du modèle (tools\tester.ps1) le vérifient sur une appli d'essai fraîchement créée.
+#
+# Un chemin par ligne, depuis la racine du dépôt, avec des barres obliques.
+
+.github/pull_request_template.md
+.github/release.yml
+CONTRIBUTING.md
+PSScriptAnalyzerSettings.psd1
+docs/CONTRAT.md
+docs/GUIDE.md
+docs/RECETTE.md
+docs/decisions/0001-stack-unique-rust-tauri.md
+docs/decisions/0002-exe-portable.md
+docs/decisions/0003-secrets-dpapi.md
+docs/decisions/0004-mises-a-jour.md
+docs/decisions/0005-aucune-telemetrie.md
+docs/decisions/0006-signature-signpath.md
+docs/decisions/0007-socle-partage.md
+docs/decisions/0008-installation-pour-toutes.md
+docs/decisions/0009-modeles-et-moteurs-partages.md
+docs/decisions/0010-windows-x64-seul.md
+docs/decisions/0011-modules-par-windows.md
+docs/decisions/0012-sauvegarde-hors-du-pc.md
+docs/decisions/0013-fin-de-vie-d-une-appli.md
+docs/decisions/LISEZ-MOI.md
+docs/releases/LISEZ-MOI.md
+tools/proteger-depot.ps1
+tools/socle.txt
+tools/verifier-release.ps1
+tools/verifier-socle.ps1

@@ -11,17 +11,17 @@ le README, `docs/ARCHITECTURE.md` et le code : ce qui n'a pas pu y être lu rest
 | Promesse | Ton coffre de mots de passe Vaultwarden, en HTTPS, dans un seul exe Windows. |
 | Élément orange du logo | une mallette blindée |
 | Fond animé | des blocs chiffrés cyan glissent d'un bord à l'autre de la zone principale et se verrouillent en cadenas orange à l'arrivée ; position, phase et vitesse tirées au hasard à chaque passage ; 24 blocs par défaut (minimum 8, maximum 60) |
-| Stack | Go 1.26, Wails v3 (bêta) ; Vaultwarden et son interface web embarqués dans l'exe |
+| Stack | Rust, Tauri 2, Svelte 5 (TypeScript) sur le socle Aria-Modele ; Vaultwarden et son interface web embarqués dans l'exe (la 0.8.x publiée est en Go et Wails v3) |
 | Droits administrateur | non ; seule l'autorisation du pare-feu Windows (réseaux privés) peut demander une confirmation |
 | Démarrage automatique | oui, proposé : lancement silencieux à l'ouverture de session, avec icône de notification |
-| Installation par l'exe | non : exe portable, à décompresser dans un dossier stable |
+| Installation par l'exe | oui, comme toute appli sur le socle : lancé hors de son dossier, l'exe propose « Installer » ou « Lancer sans installer » (la 0.8.x est un exe portable à décompresser dans un dossier stable) |
 | Mises à jour intégrées | oui : vérification sur les releases du dépôt, installation en un clic, empreintes SHA-256 vérifiées, relève de l'ancienne version |
 | Port local (interface web) | aucune interface web locale : fenêtre Wails. Vaultwarden écoute sur `127.0.0.1:8000` |
 | Appli serveur du réseau local | **oui, exception au contrat des applis** : relais HTTPS d'Aria sur le port 443, sur toutes les interfaces, pour les applis Bitwarden du téléphone, du navigateur et du PC. Certificat Let's Encrypt par validation DNS, domaine pointé vers une adresse privée, aucun port ouvert sur la box : jamais exposé sur Internet, joint par le VPN hors de chez toi |
 | Données de l'utilisateur | `%USERPROFILE%\.Aria-Vault` (`data\` le coffre, `certificats\`, `config.json`, `aria.log`, `fenetre.json`) ; secrètes : identifiants DNS, clé push, mot de passe e-mail et phrase des sauvegardes, chiffrés par DPAPI dans `config.json` |
-| Écritures hors du dossier de données | `%LOCALAPPDATA%\AriaVault` : Vaultwarden et l'interface web réextraits et vérifiés à chaque démarrage, cache de la fenêtre, fichier de relève (**écart au contrat**, qui ne permet rien dans `%LOCALAPPDATA%`) ; l'entrée de démarrage automatique ; l'enregistrement DNS chez le fournisseur choisi ; l'autorisation du pare-feu |
+| Écritures hors du dossier de données | l'entrée de démarrage automatique ; l'enregistrement DNS chez le fournisseur choisi ; l'autorisation du pare-feu. Vaultwarden et l'interface web, réextraits et vérifiés à chaque démarrage, et le cache de la fenêtre vont dans `%USERPROFILE%\.Aria-Vault\cache` : la 0.8.x écrivait dans `%LOCALAPPDATA%\AriaVault`, un écart au contrat que la refonte supprime |
 | Connexions sortantes | le fournisseur DNS choisi (DuckDNS, Cloudflare, OVHcloud ou deSEC), Let's Encrypt, des résolveurs DNS publics, GitHub (vérification et téléchargement des mises à jour) ; si tu les actives : le relais push de Bitwarden et ta messagerie. Aucune télémétrie |
-| Composants tiers embarqués | Vaultwarden (AGPL-3.0, sources exactes jointes à chaque release), l'interface web Bitwarden (bw_web_builds), les bibliothèques Go compilées dans l'exe : voir `LICENCES-TIERS.txt` |
+| Composants tiers embarqués | Vaultwarden (AGPL-3.0, sources exactes jointes à chaque release), l'interface web Bitwarden (bw_web_builds), les bibliothèques Rust compilées dans l'exe : voir `LICENCES-TIERS.txt` (à refaire pour la 0.9.0) |
 | Réussite de la première version sur le socle (0.9.0, plus récente que la 0.8.x pour que la mise à jour intégrée l'offre) | depuis une v0.8 réelle : (1) la mise à jour se fait par le bouton « Installer » ; (2) la configuration et les secrets sont repris sans ressaisie, sur place dans `%USERPROFILE%\.Aria-Vault`, le coffre (`data\`) restant où il est ; (3) l'appli Bitwarden d'un téléphone se synchronise sans être reconfigurée ; (4) une sauvegarde chiffrée de la v0.8 se restaure |
 
 Les lignes « à renseigner » se complètent avant la première ligne de code.

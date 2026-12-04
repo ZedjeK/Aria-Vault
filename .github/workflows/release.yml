@@ -1,0 +1,205 @@
+# Release : pousser un tag « vX.Y.Z » teste, construit l'exe, en fait le zip et son empreinte, atteste sa
+# provenance, puis crée la release en BROUILLON. Tu relis les notes, tu vérifies l'empreinte et tu publies : publier
+# est le geste qui prévient les utilisateurs, aucun workflow ne le fait à ta place.
+#
+#     Set-Location C:\chemin\du\depot
+#     git switch main; git pull origin main
+#     git tag -a v1.2.3 -m "Version 1.2.3" SHA_COMPLET_DU_COMMIT_DE_FUSION; git push origin v1.2.3
+#
+# Le Set-Location et le SHA complet du commit de fusion évitent deux erreurs déjà vues : un tag posé dans le mauvais
+# dépôt (terminal resté dans un autre dossier) et un tag posé sur le commit d'avant la fusion.
+#
+# Le tag doit être celui de la version affichée par tools/version.ps1, sinon le build s'arrête avant de rien publier.
+# Ne le pousse qu'une fois la version et les notes (docs/releases/<tag>.md) fusionnées dans main.
+#
+# Le commit du tag doit aussi appartenir à la branche par défaut : un tag posé sur une branche non fusionnée est refusé.
+#
+# Les notes, la fiche projet et les licences doivent être complètes (tools/verifier-release.ps1) : sans notes de
+# version, aucune release, plus de notes générées à leur place.
+#
+# Deux jobs : « build » ne fait que lire (tests, exe, signature Authenticode si elle est activée, zip, empreinte) ;
+# « publication » est le seul dont le jeton peut écrire, et il n'exécute aucun code du dépôt.
+#
+# Signature Authenticode (SignPath Foundation) : coupée tant que la variable de dépôt SIGNPATH_ACTIF ne vaut pas
+# « true », et jamais sur un essai à blanc. Pour l'activer, une fois l'appli acceptée par la fondation : les variables
+# SIGNPATH_ORGANISATION, SIGNPATH_PROJET, SIGNPATH_POLITIQUE, le secret SIGNPATH_JETON_API (rôle d'envoi seulement),
+# une configuration d'artefact par défaut dans SignPath qui signe l'exe à la racine du zip envoyé
+# (<zip-file><pe-file path="Aria-Vault.exe" /></zip-file>), puis SIGNPATH_ACTIF à « true » ; et dans le README, le
+# paragraphe sur l'avertissement de Windows (l'exe n'est plus « non signé »). Voir docs/POLITIQUE-SIGNATURE.md.
+#
+# Essai à blanc, sans tag : « build » tourne sur main, liste ce qui manque encore pour sortir la version de
+# tools/version.ps1 et garde le zip 7 jours en artefact ; « publication » ne tourne pas.
+#
+#     gh workflow run Release --ref main
+#     $id = gh run list --workflow Release --limit 1 --json databaseId --jq '.[0].databaseId'
+#     gh run watch $id --exit-status
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build:
+    runs-on: windows-latest
+    # 30 minutes de build, plus au plus 30 minutes d'attente de la signature (approbation dans SignPath).
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # Lecture seule : l'action SignPath lit, avec le jeton du workflow, l'artefact de l'exe à signer et les détails
+      # du job (documentation de SignPath, « github-token »).
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # tout l'historique : il faut pouvoir situer le tag par rapport à la branche par défaut
+
+      - name: Le tag est sur la branche par défaut
+        if: github.event_name == 'push'
+        env:
+          BRANCHE: ${{ github.event.repository.default_branch }}
+        run: |
+          git merge-base --is-ancestor $env:GITHUB_SHA "origin/$env:BRANCHE"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Le tag $env:GITHUB_REF_NAME pointe sur un commit qui n'est pas dans $env:BRANCHE : aucune release."
+          }
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # Version exacte de Node.js dans .node-version : à monter à la main, par une PR, comme rust-toolchain.toml
+          # (Dependabot ne le suit pas).
+          node-version-file: .node-version
+
+      - name: Rust (la version de rust-toolchain.toml)
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Seule main enregistre le cache ; les PR et les tags le lisent sans pouvoir le remplacer.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # cargo-deny (tools\tester.ps1, deny.toml) et cargo-about (tools\licences-rust.ps1), à des versions exactes,
+      # binaires vérifiés par l'action : à monter à la main, par une PR (Dependabot ne suit que l'action).
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: cargo-deny@0.20.2,cargo-about@0.9.3
+
+      - name: Le tag est celui de la version
+        if: github.event_name == 'push'
+        run: |
+          $version = "$(./tools/version.ps1 | Select-Object -Last 1)".Trim()
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+            throw "Le tag $env:GITHUB_REF_NAME ne correspond pas à la version $version donnée par tools/version.ps1."
+          }
+
+      - name: Notes, fiche projet et licences complètes
+        if: github.event_name == 'push'
+        run: ./tools/verifier-release.ps1 -Tag $env:GITHUB_REF_NAME
+
+      - name: Ce qui manque encore pour sortir cette version (essai à blanc)
+        if: github.event_name == 'workflow_dispatch'
+        run: ./tools/verifier-release.ps1 -EssaiABlanc
+
+      - name: Tests
+        run: ./tools/tester.ps1
+
+      - name: Construire l'exe
+        run: ./build.ps1
+
+      # Signature Authenticode de l'exe par SignPath Foundation, avant le zip, l'empreinte et l'attestation, qui portent
+      # donc sur l'exe signé. Désactivée tant que la variable de dépôt SIGNPATH_ACTIF ne vaut pas « true ». Le reste se
+      # pose quand l'appli est acceptée par la fondation : les variables SIGNPATH_ORGANISATION, SIGNPATH_PROJET et
+      # SIGNPATH_POLITIQUE, et le secret SIGNPATH_JETON_API. Chaque demande attend l'approbation de l'auteur dans
+      # SignPath. Voir docs/POLITIQUE-SIGNATURE.md.
+      - name: Exe à signer
+        id: exe-a-signer
+        if: github.event_name == 'push' && vars.SIGNPATH_ACTIF == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exe-a-signer
+          path: .work/sortie/Aria-Vault.exe
+          include-hidden-files: true # .work commence par un point
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Signature Authenticode (SignPath)
+        if: github.event_name == 'push' && vars.SIGNPATH_ACTIF == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_JETON_API }}
+          organization-id: ${{ vars.SIGNPATH_ORGANISATION }}
+          project-slug: ${{ vars.SIGNPATH_PROJET }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLITIQUE }}
+          github-artifact-id: ${{ steps.exe-a-signer.outputs.artifact-id }}
+          wait-for-completion: true
+          # Le temps que l'auteur approuve la demande dans SignPath.
+          wait-for-completion-timeout-in-seconds: 1800
+          output-artifact-directory: .work/signe
+
+      - name: L'exe signé remplace l'exe construit
+        if: github.event_name == 'push' && vars.SIGNPATH_ACTIF == 'true'
+        run: |
+          $signe = '.work/signe/Aria-Vault.exe'
+          if (-not (Test-Path -LiteralPath $signe)) { throw "SignPath n'a pas rendu Aria-Vault.exe : aucune release." }
+          $signature = Get-AuthenticodeSignature -LiteralPath $signe
+          if ($signature.Status -ne 'Valid') { throw "La signature de l'exe n'est pas valide ($($signature.Status)) : aucune release." }
+          Write-Host "Exe signé ; certificat : $($signature.SignerCertificate.Subject)"
+          Copy-Item -LiteralPath $signe -Destination '.work/sortie/Aria-Vault.exe' -Force
+
+      - name: Zip, empreinte et BUILDINFO
+        run: ./tools/empaqueter.ps1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            .work/release/*.zip
+            .work/release/*.zip.sha256
+          include-hidden-files: true # .work commence par un point : sans cette ligne, l'action ignorerait le zip
+          if-no-files-found: error
+          retention-days: 7
+
+  publication:
+    needs: build
+    if: github.event_name == 'push' # jamais sur un essai à blanc
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      # Seulement pour lire les notes de version : aucun code du dépôt n'est exécuté dans ce job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - name: Attestation de provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/*.zip
+
+      - name: Release en brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          $zip = "release/Aria-Vault-$version.zip"
+          $notes = "docs/releases/$env:GITHUB_REF_NAME.md"
+          if (-not (Test-Path $notes)) { throw "$notes est introuvable : aucune release sans notes de version." }
+          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --draft --verify-tag --title "Aria Vault $version" --notes-file $notes
