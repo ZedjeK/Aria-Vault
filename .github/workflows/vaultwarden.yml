@@ -6,7 +6,9 @@
 #   - sur main, quand l'épingle, le script ou ce workflow changent : il remplit le cache que la release relira ;
 #   - sur une PR qui touche l'un d'eux (la veille Vaultwarden, par exemple) : une montée de version qui ne compile pas
 #     se voit avant la fusion. Ce check n'est pas exigé : « tests » reste le seul check obligatoire ;
-#   - à la main : « gh workflow run Vaultwarden --ref main ».
+#   - à la main : « gh workflow run Vaultwarden --ref main » ;
+#   - appelé par release.yml (workflow_call) : la release en relit le résultat dans l'artefact « vaultwarden » de son
+#     propre passage ; le cache de la même épingle, écrit par main, lui évite la compilation.
 #
 # Le cache a pour clé le contenu de tools/vaultwarden.json : une même épingle ne se compile qu'une fois. Les caches
 # écrits par main sont lisibles par les tags et les autres branches ; ceux d'une PR ne le sont que par elle. Si le
@@ -31,6 +33,7 @@ on:
       - tools/vaultwarden.ps1
       - .github/workflows/vaultwarden.yml
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

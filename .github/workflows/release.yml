@@ -17,8 +17,16 @@
 # Les notes, la fiche projet et les licences doivent être complètes (tools/verifier-release.ps1) : sans notes de
 # version, aucune release, plus de notes générées à leur place.
 #
-# Deux jobs : « build » ne fait que lire (tests, exe, signature Authenticode si elle est activée, zip, empreinte) ;
+# Trois jobs : « vaultwarden » prépare Vaultwarden à la version épinglée dans tools/vaultwarden.json (le workflow
+# vaultwarden.yml : compilé une fois par épingle, puis relu dans le cache) ; « build » ne fait que lire (tests, exe qui
+# embarque Vaultwarden, signature Authenticode si elle est activée, zip à plat, vérification, empreintes) ;
 # « publication » est le seul dont le jeton peut écrire, et il n'exécute aucun code du dépôt.
+#
+# Le zip est à plat, sans dossier racine : l'installeur de la 0.8.x d'Aria Vault (Go) ignore toute entrée avec un
+# chemin. Les notes de la release reçoivent un bloc « Empreintes SHA-256 » (zip, exe, sources de Vaultwarden) : la
+# mise à jour de la 0.8.x lit celle de l'exe dans les notes, et l'exe n'a d'empreinte qu'une fois construit.
+#
+# Les sources exactes de Vaultwarden (AGPL-3.0) sont jointes à la release, à côté du zip, et leur provenance attestée.
 #
 # Signature Authenticode (SignPath Foundation) : coupée tant que la variable de dépôt SIGNPATH_ACTIF ne vaut pas
 # « true », et jamais sur un essai à blanc. Pour l'activer, une fois l'appli acceptée par la fondation : les variables
@@ -49,7 +57,14 @@ defaults:
     shell: pwsh
 
 jobs:
+  vaultwarden:
+    # Prépare Vaultwarden (ou le relit dans le cache de la même épingle) et le joint en artefact « vaultwarden ».
+    uses: ./.github/workflows/vaultwarden.yml
+    permissions:
+      contents: read
+
   build:
+    needs: vaultwarden
     runs-on: windows-latest
     # 30 minutes de build, plus au plus 30 minutes d'attente de la signature (approbation dans SignPath).
     timeout-minutes: 60
@@ -113,8 +128,14 @@ jobs:
       - name: Tests
         run: ./tools/tester.ps1
 
-      - name: Construire l'exe
-        run: ./build.ps1
+      # Vaultwarden préparé par le job « vaultwarden » de ce même passage : le dossier que build.ps1 embarque.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vaultwarden
+          path: .work/vaultwarden
+
+      - name: Construire l'exe (Vaultwarden embarqué)
+        run: ./build.ps1 -Vaultwarden .work/vaultwarden
 
       # Signature Authenticode de l'exe par SignPath Foundation, avant le zip, l'empreinte et l'attestation, qui portent
       # donc sur l'exe signé. Désactivée tant que la variable de dépôt SIGNPATH_ACTIF ne vaut pas « true ». Le reste se
@@ -159,12 +180,23 @@ jobs:
       - name: Zip, empreinte et BUILDINFO
         run: ./tools/empaqueter.ps1
 
+      # Les sources exactes de Vaultwarden (AGPL-3.0) partent avec la release, à côté du zip.
+      - name: Sources de Vaultwarden à côté du zip
+        run: Copy-Item -Path .work/vaultwarden/vaultwarden-*-sources.tar.gz -Destination .work/release/
+
+      # Le zip est à plat, il contient les fichiers attendus, et l'exe dit lui-même ce qu'il embarque : ses empreintes
+      # sont celles de la préparation et de l'épingle. Écrit aussi le bloc « Empreintes SHA-256 » des notes.
+      - name: Vaultwarden dans le zip, et empreintes des notes
+        run: ./tools/verifier-vaultwarden.ps1 -Empreintes .work/release/empreintes.md
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
           path: |
             .work/release/*.zip
             .work/release/*.zip.sha256
+            .work/release/*.tar.gz
+            .work/release/empreintes.md
           include-hidden-files: true # .work commence par un point : sans cette ligne, l'action ignorerait le zip
           if-no-files-found: error
           retention-days: 7
@@ -192,8 +224,12 @@ jobs:
       - name: Attestation de provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: release/*.zip
+          subject-path: |
+            release/*.zip
+            release/*.tar.gz
 
+      # Les notes écrites à la main (docs/releases/<tag>.md), puis le bloc d'empreintes que le job « build » a calculé :
+      # l'empreinte de l'exe, que la mise à jour de la 0.8.x lit dans les notes, n'existe qu'une fois l'exe construit.
       - name: Release en brouillon
         env:
           GH_TOKEN: ${{ github.token }}
@@ -202,4 +238,11 @@ jobs:
           $zip = "release/Aria-Vault-$version.zip"
           $notes = "docs/releases/$env:GITHUB_REF_NAME.md"
           if (-not (Test-Path $notes)) { throw "$notes est introuvable : aucune release sans notes de version." }
-          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --draft --verify-tag --title "Aria Vault $version" --notes-file $notes
+          $empreintes = "release/empreintes.md"
+          if (-not (Test-Path $empreintes)) { throw "$empreintes est introuvable : le job build ne l'a pas produit." }
+          $sources = @(Get-ChildItem -Path release -Filter "vaultwarden-*-sources.tar.gz" | ForEach-Object { $_.FullName })
+          if ($sources.Count -ne 1) { throw "Une archive des sources de Vaultwarden est attendue, $($sources.Count) trouvée(s)." }
+          $final = "notes-finales.md"
+          $texte = (Get-Content -LiteralPath $notes -Raw -Encoding UTF8).TrimEnd() + "`n`n" + (Get-Content -LiteralPath $empreintes -Raw -Encoding UTF8).TrimEnd() + "`n"
+          [IO.File]::WriteAllText($final, $texte, (New-Object Text.UTF8Encoding($false)))
+          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" $sources[0] --draft --verify-tag --title "Aria Vault $version" --notes-file $final
