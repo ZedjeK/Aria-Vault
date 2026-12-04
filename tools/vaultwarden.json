@@ -1,0 +1,13 @@
+{
+  "vaultwarden": {
+    "depot": "https://github.com/dani-garcia/vaultwarden",
+    "version": "1.37.5",
+    "commit": "6ed6921cc2b0e03b4d74189574d2a5e71c512e97"
+  },
+  "webVault": {
+    "depot": "https://github.com/dani-garcia/bw_web_builds",
+    "version": "v2026.10.1",
+    "archive": "bw_web_v2026.10.1.tar.gz",
+    "sha256": "354de9056c871e48db84975985e7d57c111ac6537bd4e4720488019e8638060f"
+  }
+}
