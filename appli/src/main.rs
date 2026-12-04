@@ -8,6 +8,8 @@
 mod commandes;
 mod disque;
 mod moteur;
+mod parametres;
+mod reprise;
 mod vaultwarden;
 
 use aria_coeur::fenetre::{self, Appli};
@@ -30,11 +32,13 @@ const IDENTITE: Identite = Identite {
 
 fn main() {
     // Avant tout le reste, sans fenêtre : `Aria-Vault.exe --versions-embarquees <fichier>` écrit ce que l'exe
-    // embarque, `Aria-Vault.exe --extraire-moteur <dossier>` en sort le moteur et le vérifie. La release s'en sert
-    // pour vérifier l'exe qu'elle livre.
+    // embarque, `Aria-Vault.exe --extraire-moteur <dossier>` en sort le moteur et le vérifie, `--essayer-moteur`
+    // le lance, `--essayer-reprise <dossier> <rapport>` joue la reprise des données de la 0.8.x sur un dossier
+    // désigné. La release s'en sert pour vérifier l'exe qu'elle livre.
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
     if let Some(code) = vaultwarden::diagnostic(arguments.iter().cloned())
         .or_else(|| moteur::diagnostic(arguments.iter().cloned()))
+        .or_else(|| reprise::diagnostic(arguments.iter().cloned(), IDENTITE))
     {
         std::process::exit(code);
     }

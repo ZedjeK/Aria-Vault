@@ -15,6 +15,9 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-build = { version = "2.7.6", features = [] }
 
 [dependencies]
+# La reprise des données (src/reprise) : les secrets de la 0.8.x sont du base64 dans config.json. Déjà dans l'arbre
+# (tauri et le socle), sans la version SIMD qui demande de l'unsafe.
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # Le socle partagé des applis Aria (décision 0007). Dans le dépôt modèle, par son chemin ; init.ps1 le remplace par
 # la dépendance git du dépôt modèle, épinglée par le tag de sa version.
 aria-coeur = { git = "https://github.com/ZedjeK/Aria-Modele", tag = "v2.2.0", features = ["fenetre"] }
@@ -31,9 +34,11 @@ thiserror = "2.0.21"
 
 [target.'cfg(windows)'.dependencies]
 # JobObjects, Security, Threading et Foundation : le job qui rattache Vaultwarden à l'exe (src/moteur/processus.rs).
+# Security_Cryptography : DPAPI sans entropie, comme la 0.8.x, pour lire ses secrets (src/reprise/dpapi_ancien.rs).
 windows = { version = "0.62.2", features = [
   "Win32_Foundation",
   "Win32_Security",
+  "Win32_Security_Cryptography",
   "Win32_Storage_FileSystem",
   "Win32_System_JobObjects",
   "Win32_System_Threading",
