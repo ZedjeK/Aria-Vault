@@ -4,7 +4,7 @@ Fait le zip de la version et son empreinte, à partir de ce que build.ps1 a pos�
 
 .DESCRIPTION
 Produit, dans .work\release\ :
-  Aria-Vault-<version>.zip          dossier racine Aria-Vault-<version>\ : ce que build.ps1 a produit,
+  Aria-Vault-<version>.zip          à plat, sans dossier racine : ce que build.ps1 a produit,
                                       LICENCES-TIERS.txt, BUILDINFO.txt et fichiers.txt
   Aria-Vault-<version>.zip.sha256   « empreinte  nom du fichier »
 
@@ -13,6 +13,10 @@ et les mises à jour copient exactement cette liste ; un exe lancé sans ce fich
 s'installer.
 
 Commun à toutes les stacks. La version vient de tools\version.ps1.
+
+Le zip est à plat, et c'est voulu (écart au modèle d'Aria-Modele, qui range tout dans un dossier racine) : l'installeur
+de la 0.8.x d'Aria Vault, en Go, ignore toute entrée du zip qui contient un chemin et n'y trouverait pas l'exe.
+L'installeur du socle, lui, lit les deux formes (un seul dossier racine, ou la racine du zip).
 #>
 [CmdletBinding()]
 param()
@@ -76,7 +80,8 @@ $liste = @(Get-ChildItem -LiteralPath $dossier -File | ForEach-Object Name | Sor
 [IO.File]::WriteAllLines((Join-Path $dossier 'fichiers.txt'), [string[]]$liste, (New-Object Text.UTF8Encoding($false)))
 
 $zip = Join-Path $release "$nom-$version.zip"
-Compress-Archive -LiteralPath $dossier -DestinationPath $zip
+# À plat : le contenu du dossier, pas le dossier. Sans -Force le zip ne doit pas exister, et $release vient d'être vidé.
+Compress-Archive -Path (Join-Path $dossier '*') -DestinationPath $zip
 $empreinte = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$zip.sha256", "$empreinte  $nom-$version.zip`n", (New-Object Text.UTF8Encoding($false)))
 
