@@ -30,7 +30,14 @@ tauri = { version = "2.12.7", features = ["tray-icon"] }
 thiserror = "2.0.21"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62.2", features = ["Win32_Storage_FileSystem"] }
+# JobObjects, Security, Threading et Foundation : le job qui rattache Vaultwarden à l'exe (src/moteur/processus.rs).
+windows = { version = "0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+] }
 
 [dev-dependencies]
 # Même version que le socle : des dossiers jetables pour les tests, jamais le vrai dossier de données.

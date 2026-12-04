@@ -1,35 +1,30 @@
-//! Le moteur : tout ce qu'il faut pour lancer Vaultwarden depuis l'exe, hors le lancement lui-même.
+//! Le moteur : tout ce qu'il faut pour lancer et arrêter Vaultwarden depuis l'exe.
 //!
 //! - `extraction` sort Vaultwarden et son interface web de l'exe vers le disque, en vérifiant leurs empreintes ;
 //! - `environnement` construit la configuration de Vaultwarden (liste blanche de l'environnement, réglages d'Aria) ;
-//! - `admin` garde le panneau `/admin` fermé.
+//! - `admin` garde le panneau `/admin` fermé ;
+//! - `processus` lance Vaultwarden sans console, rattaché à l'exe, et attend qu'il réponde ;
+//! - `service` enchaîne le tout : démarrer, arrêter.
 //!
-//! Tout se teste sur n'importe quel système : rien ici n'appelle Windows.
+//! L'enchaînement se teste sur n'importe quel système ; seul le rattachement à l'exe (le job de Windows) est propre à
+//! Windows.
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "branché par la PR du processus enfant, qui lance Vaultwarden"
-    )
-)]
 pub mod admin;
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "branché par la PR du processus enfant, qui lance Vaultwarden"
-    )
-)]
 pub mod environnement;
 pub mod extraction;
+pub mod processus;
+pub mod service;
 
 use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde_json::json;
+
+use environnement::Options;
+use service::{Demande, Service};
 
 /// Les erreurs du moteur, en français : elles peuvent être montrées telles quelles à l'utilisateur. Aucune ne
 /// contient de secret.
@@ -75,6 +70,28 @@ pub enum Erreur {
     /// Le `config.json` de Vaultwarden ne peut pas être vérifié ou réécrit.
     #[error("{0}")]
     Config(String),
+
+    /// Un autre programme écoute déjà sur le port local de Vaultwarden.
+    #[error(
+        "le port {0} est déjà utilisé sur 127.0.0.1 : un autre programme, ou une autre instance de Vaultwarden"
+    )]
+    PortOccupe(u16),
+
+    /// Windows refuse de lancer Vaultwarden, ou son fichier de console ne peut pas être écrit.
+    #[error("lancement de Vaultwarden : {0}")]
+    Lancement(String),
+
+    /// Vaultwarden s'est arrêté tout seul pendant son démarrage ; le détail est la dernière ligne de sa console.
+    #[error("Vaultwarden s'est arrêté au démarrage : {0}")]
+    ArreteAuDemarrage(String),
+
+    /// Vaultwarden tourne mais ne répond pas dans le délai.
+    #[error("Vaultwarden ne répond pas après {secondes} s : voir {console}")]
+    PasDeReponse { secondes: u64, console: PathBuf },
+
+    /// Vaultwarden est déjà lancé par ce service.
+    #[error("Vaultwarden tourne déjà")]
+    DejaLance,
 }
 
 impl Erreur {
@@ -95,22 +112,41 @@ pub(crate) fn hexa(octets: &[u8]) -> String {
 
 /// L'argument qui demande de sortir le moteur dans un dossier, sans ouvrir de fenêtre :
 /// `Aria-Vault.exe --extraire-moteur <dossier>`.
-const ARGUMENT: &str = "--extraire-moteur";
+const ARGUMENT_EXTRAIRE: &str = "--extraire-moteur";
 
-/// Si les arguments demandent `--extraire-moteur <dossier>`, sort le moteur embarqué dans ce dossier, écrit
-/// `extraction.json` à côté et rend le code de sortie : 0 si tout est sorti et vérifié, 1 si l'extraction échoue,
-/// 2 s'il manque le dossier, 3 si l'exe est compilé sans Vaultwarden. Sinon `None` : l'appli démarre normalement.
-/// La release s'en sert pour prouver que l'exe qu'elle livre sait sortir son moteur. Sans console, le code de sortie
-/// et le fichier disent tout.
+/// L'argument qui demande d'essayer le moteur pour de bon, sans ouvrir de fenêtre :
+/// `Aria-Vault.exe --essayer-moteur <dossier>`. Il sort le moteur, lance Vaultwarden sur un port libre avec un coffre
+/// neuf dans ce dossier, attend sa réponse, puis l'arrête.
+const ARGUMENT_ESSAYER: &str = "--essayer-moteur";
+
+/// Le délai de l'essai : la première ouverture d'un coffre neuf crée sa base et ses clés.
+const DELAI_ESSAI: Duration = Duration::from_secs(120);
+
+/// Si les arguments demandent `--extraire-moteur <dossier>` ou `--essayer-moteur <dossier>`, fait ce travail dans ce
+/// dossier, écrit `extraction.json` ou `essai.json` à côté et rend le code de sortie : 0 si tout a marché, 1 si le
+/// travail échoue, 2 s'il manque le dossier, 3 si l'exe est compilé sans Vaultwarden. Sinon `None` : l'appli démarre
+/// normalement. La release s'en sert pour prouver que l'exe qu'elle livre sait sortir son moteur et le lancer. Sans
+/// console, le code de sortie et le fichier disent tout.
 pub fn diagnostic(arguments: impl IntoIterator<Item = OsString>) -> Option<i32> {
     let mut arguments = arguments.into_iter();
-    if arguments.next()? != ARGUMENT {
+    let argument = arguments.next()?;
+    let essai = if argument == ARGUMENT_ESSAYER {
+        true
+    } else if argument == ARGUMENT_EXTRAIRE {
+        false
+    } else {
         return None;
-    }
+    };
     let Some(dossier) = arguments.next() else {
         return Some(2);
     };
-    Some(match sortir_et_noter(Path::new(&dossier)) {
+    let dossier = Path::new(&dossier);
+    let resultat = if essai {
+        essayer_et_noter(dossier)
+    } else {
+        sortir_et_noter(dossier)
+    };
+    Some(match resultat {
         Ok(()) => 0,
         Err(Erreur::NonEmbarque) => 3,
         Err(_) => 1,
@@ -128,9 +164,62 @@ fn sortir_et_noter(dossier: &Path) -> Result<(), Erreur> {
             "sha256Archive": archives.sha256_interface,
         },
     });
-    let texte = serde_json::to_string_pretty(&note).map_err(|e| Erreur::Releve(e.to_string()))?;
-    let chemin = dossier.join("extraction.json");
-    fs::write(&chemin, texte).map_err(|e| Erreur::fichier("écriture de", chemin, e))
+    ecrire_note(&dossier.join("extraction.json"), &note)
+}
+
+/// Lance Vaultwarden pour de bon dans `dossier` (moteur dans `moteur\`, coffre neuf dans `data\`), sur un port libre,
+/// attend sa réponse, l'arrête, et note ce qui s'est passé dans `essai.json`.
+fn essayer_et_noter(dossier: &Path) -> Result<(), Erreur> {
+    let archives = crate::vaultwarden::archives()?;
+    fs::create_dir_all(dossier).map_err(|e| Erreur::fichier("création de", dossier, e))?;
+    let options = Options {
+        domaine: "essai.exemple.org".to_owned(),
+        port: processus::port_au_hasard()?,
+        inscriptions: false,
+        invitations: false,
+        push: None,
+        smtp: None,
+    };
+    let moteur = dossier.join("moteur");
+    let donnees = dossier.join("data");
+    let service = Service::new();
+    let mut journal: Vec<String> = Vec::new();
+    let resultat = service.demarrer(
+        &Demande {
+            moteur: &moteur,
+            donnees: &donnees,
+            options: &options,
+            archives: &archives,
+            delai: DELAI_ESSAI,
+        },
+        &mut |ligne| journal.push(ligne.to_owned()),
+    );
+    let tournait = service.arreter();
+    let port_libere = processus::port_libre(options.port).is_ok();
+    let note = json!({
+        "ok": resultat.is_ok() && tournait && port_libere,
+        "port": options.port,
+        "pid": resultat.as_ref().ok().map(|d| d.pid),
+        "rattache": resultat.as_ref().ok().map(|d| d.rattache),
+        "arrete": tournait,
+        "portLibereALArret": port_libere,
+        "erreur": resultat.as_ref().err().map(ToString::to_string),
+        "journal": journal,
+    });
+    ecrire_note(&dossier.join("essai.json"), &note)?;
+    resultat?;
+    if tournait && port_libere {
+        Ok(())
+    } else {
+        Err(Erreur::Lancement(
+            "Vaultwarden ne s'est pas arrêté proprement".to_owned(),
+        ))
+    }
+}
+
+fn ecrire_note(chemin: &Path, note: &serde_json::Value) -> Result<(), Erreur> {
+    let texte = serde_json::to_string_pretty(note).map_err(|e| Erreur::Releve(e.to_string()))?;
+    fs::write(chemin, texte).map_err(|e| Erreur::fichier("écriture de", chemin, e))
 }
 
 #[cfg(test)]
@@ -150,15 +239,19 @@ mod tests {
     #[test]
     fn sans_dossier_le_diagnostic_echoue_avec_le_code_2() {
         assert_eq!(diagnostic(args(&["--extraire-moteur"])), Some(2));
+        assert_eq!(diagnostic(args(&["--essayer-moteur"])), Some(2));
     }
 
     #[test]
-    fn sans_vaultwarden_embarque_le_diagnostic_echoue_avec_le_code_3() {
+    fn sans_vaultwarden_embarque_les_diagnostics_echouent_avec_le_code_3() {
         // Les tests sont compilés sans Vaultwarden (build.rs ne reçoit pas ARIA_VAULTWARDEN).
-        let dossier = tempfile::tempdir().unwrap();
-        let code = diagnostic(args(&["--extraire-moteur", &dossier.path().to_string_lossy()]));
-        assert_eq!(code, Some(3));
-        assert!(!dossier.path().join("vaultwarden.exe").exists());
+        for argument in ["--extraire-moteur", "--essayer-moteur"] {
+            let dossier = tempfile::tempdir().unwrap();
+            let code = diagnostic(args(&[argument, &dossier.path().to_string_lossy()]));
+            assert_eq!(code, Some(3), "{argument}");
+            assert!(!dossier.path().join("vaultwarden.exe").exists());
+            assert!(!dossier.path().join("moteur").exists());
+        }
     }
 
     #[test]

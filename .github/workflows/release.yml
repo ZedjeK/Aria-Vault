@@ -185,9 +185,10 @@ jobs:
         run: Copy-Item -Path .work/vaultwarden/vaultwarden-*-sources.tar.gz -Destination .work/release/
 
       # Le zip est à plat, il contient les fichiers attendus, et l'exe dit lui-même ce qu'il embarque : ses empreintes
-      # sont celles de la préparation et de l'épingle. Écrit aussi le bloc « Empreintes SHA-256 » des notes.
-      - name: Vaultwarden dans le zip, et empreintes des notes
-        run: ./tools/verifier-vaultwarden.ps1 -Empreintes .work/release/empreintes.md
+      # sont celles de la préparation et de l'épingle. L'exe sort son moteur et démarre pour de bon le Vaultwarden qu'il
+      # embarque (port libre, coffre neuf, arrêté ensuite). Écrit aussi le bloc « Empreintes SHA-256 » des notes.
+      - name: Vaultwarden dans le zip, démarré, et empreintes des notes
+        run: ./tools/verifier-vaultwarden.ps1 -DemarrerMoteur -Empreintes .work/release/empreintes.md
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
