@@ -1,0 +1,9 @@
+{
+  "identifier": "principale",
+  "description": "La fenêtre principale : les commandes de l'appli, une par une. Celles du socle, l'écoute des événements et les gestes de la barre de titre sont autorisés par le socle au lancement.",
+  "windows": ["principale"],
+  "permissions": [
+    "allow-mesurer-disque",
+    "allow-essayer-tache-longue"
+  ]
+}

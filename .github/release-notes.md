@@ -1,27 +1,54 @@
-**Aria Vault** {VERSION} : ton coffre Vaultwarden en HTTPS dans un seul exe Windows, compatible avec les applis Bitwarden (téléphone, navigateur, PC).
+**Aria Vault** {VERSION} : Ton coffre de mots de passe Vaultwarden, en HTTPS, dans un seul exe Windows.
+
+<!-- Modèle des notes de version. À chaque version : copie ce fichier vers docs/releases/v{VERSION}.md dans la PR
+     de version, remplace {VERSION} et {REPO_URL}, remplis les sections, supprime ce commentaire. Le workflow de
+     release publie ce fichier tel quel. -->
+
+## Nouveautés
+
+- Ce qui change pour toi, une ligne par nouveauté.
+
+## À savoir
+
+- Ruptures, migrations, changements de licence. Supprime la section si elle est vide.
 
 ## Installation
 
-1. Télécharge `Aria-Vault-{VERSION}.zip` ci-dessous et décompresse-le dans un dossier qui ne bougera pas (pas Téléchargements).
-2. Lance `Aria-Vault.exe`. L'exe n'est pas encore signé ([Code signing policy]({REPO_URL}/blob/main/docs/SIGNATURE.md)) : si Windows SmartScreen affiche « Windows a protégé votre ordinateur », clique sur « Informations complémentaires » puis « Exécuter quand même ».
-3. Page **HTTPS** : ton fournisseur DNS (DuckDNS, Cloudflare, OVHcloud ou deSEC), ton domaine et tes identifiants, avec le tuto pas à pas à côté. Puis réserve l'adresse IP du PC sur ta box (tuto Freebox, Livebox, Bbox, SFR dans la même page). Le guide complet est dans le [README]({REPO_URL}#readme).
+1. Télécharge `Aria-Vault-{VERSION}.zip` ci-dessous.
+2. Décompresse d'abord le zip en entier (clic droit, « Extraire tout ») : lancé depuis l'aperçu du zip dans
+   l'Explorateur, l'exe ne s'installe pas et te demande de décompresser d'abord.
+3. Lance `Aria-Vault.exe` depuis le dossier obtenu, et choisis « Installer » : l'appli se range dans
+   `%USERPROFILE%\.Aria-Vault\programme` et se relance de là. « Annuler » la ferme sans rien installer.
+4. Si Windows affiche « Windows a protégé votre ordinateur » (exe pas encore signé), clique sur « Informations
+   complémentaires », puis sur « Exécuter quand même ».
 
-**Mise à jour depuis une version précédente** : lance simplement la nouvelle version, l'ancienne s'arrête proprement et lui laisse la place. Ton coffre, tes réglages et tes sauvegardes sont conservés.
+## Mise à jour depuis une version précédente
+
+L'appli te propose elle-même la nouvelle version : elle remplace l'exe installé et garde la précédente.
+
+Pour le faire à la main : ferme l'appli, décompresse le nouveau zip en entier, puis lance son exe et choisis
+« Installer » : la version installée est remplacée, la précédente est gardée.
+
+Tes réglages sont dans `%USERPROFILE%\.Aria-Vault` et sont repris tels quels.
 
 ## Contenu
 
 | Composant | Version | Source |
-|---|---|---|
-| Vaultwarden | {VW_VERSION} | compilé depuis le source officiel, sans modification : [dani-garcia/vaultwarden@{VW_COMMIT}](https://github.com/dani-garcia/vaultwarden/tree/{VW_COMMIT}) (AGPL-3.0). Sources exactes jointes à cette release : `vaultwarden-{VW_VERSION}-sources.tar.gz` |
-| Interface web | {WEBVAULT} | [dani-garcia/bw_web_builds](https://github.com/dani-garcia/bw_web_builds/releases/tag/{WEBVAULT}), vérifiée par SHA-256 (GPL-3.0) |
+| --- | --- | --- |
+| Aria Vault | {VERSION} | [ce dépôt]({REPO_URL}) |
 
-Le détail (commit d'Aria, toolchains) est dans `BUILDINFO.txt`, à l'intérieur du zip.
+Le détail des composants embarqués est dans `LICENCES-TIERS.txt`, joint au zip.
 
-## Vérifier ce que tu as téléchargé
+## Comment vérifier ce que tu as téléchargé
 
-Attestation de provenance Sigstore (nécessite le [CLI GitHub](https://cli.github.com)) :
+L'empreinte du zip est dans `Aria-Vault-{VERSION}.zip.sha256`. Dans PowerShell :
 
 ```powershell
-gh attestation verify .\Aria-Vault-{VERSION}.zip --owner {OWNER}
-gh attestation verify .\Aria-Vault.exe --owner {OWNER}
+(Get-FileHash .\Aria-Vault-{VERSION}.zip -Algorithm SHA256).Hash
+```
+
+L'empreinte seule ne prouve pas d'où vient le fichier. Pour vérifier qu'il a bien été construit par ce dépôt :
+
+```powershell
+gh attestation verify .\Aria-Vault-{VERSION}.zip --repo ZedjeK/Aria-Vault
 ```

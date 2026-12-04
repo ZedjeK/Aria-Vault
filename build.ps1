@@ -1,109 +1,95 @@
-﻿# Aria Vault : compile Aria-Vault.exe.
-# Normalement lancé par la CI (.github/workflows/build.yml), qui compile
-# Vaultwarden depuis le source officiel dani-garcia/vaultwarden et récupère
-# l'interface web officielle vérifiée par checksum, puis appelle ce script.
-#
-# Usage : powershell -ExecutionPolicy Bypass -File .\build.ps1 -Vaultwarden <dossier> [-VaultwardenVersion 1.37.5] [-Version 0.8.1]
-#   <dossier> contient vaultwarden.exe et web-vault\
-# Prérequis : Go 1.26 ou plus (le dernier correctif de préférence), Node.js LTS.
-#
-# Étapes : Vaultwarden compressé dans src\internal\vaultwarden\assets (embarqué
-# par go:embed), interface Svelte compilée dans src\frontend\dist, icône et
-# métadonnées Windows (go-winres), puis go build sans console.
-#
-# La version par défaut ci-dessous est LA version d'Aria : la CI la lit pour
-# nommer la release, et la veille Vaultwarden l'augmente toute seule.
+﻿<#
+.SYNOPSIS
+Compile Aria Vault en un exe portable, dans .work\sortie\.
 
-param(
-    [Parameter(Mandatory = $true)] [string] $Vaultwarden,
-    [string] $VaultwardenVersion = '',
-    [string] $Version = '0.8.1'
-)
+.DESCRIPTION
+Compile l'interface (Svelte, dans interface\dist), puis l'exe Rust qui l'embarque : Aria-Vault.exe, un seul
+fichier, rien à extraire au lancement, rien d'autre à installer. L'exe s'appuie sur WebView2, déjà présent sous
+Windows 11. Ne demande pas les droits administrateur et ne lance rien. Les versions des outils vont dans
+.work\outils.txt, que tools\empaqueter.ps1 recopie dans BUILDINFO.txt.
 
+    .\build.ps1
+#>
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$Root     = $PSScriptRoot
-$Src      = Join-Path $Root 'src'
-$Frontend = Join-Path $Src 'frontend'
-$Assets   = Join-Path $Src 'internal\vaultwarden\assets'
-$WinresVersion = 'v0.3.3'
-
-function Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
-
-function Invoke-Native {
-    param([string]$Exe, [string[]]$Arguments)
-    & $Exe @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$Exe a échoué (code $LASTEXITCODE)" }
+$racine = $PSScriptRoot
+foreach ($outil in 'cargo', 'rustc', 'npm', 'node') {
+    if (-not (Get-Command $outil -ErrorAction SilentlyContinue)) {
+        throw "$outil est introuvable : installe Rust (rustup) et Node.js."
+    }
 }
 
-Step 'Vérification des outils'
-if (-not (Get-Command 'go' -ErrorAction SilentlyContinue)) { throw 'go introuvable. Installe Go 1.26 ou plus : https://go.dev/dl/' }
-if (-not (Get-Command 'npm' -ErrorAction SilentlyContinue)) { throw 'npm introuvable. Installe Node.js LTS : https://nodejs.org/' }
-if (-not (Get-Command 'tar.exe' -ErrorAction SilentlyContinue)) { throw 'tar.exe introuvable (fourni avec Windows 10 et 11).' }
-Write-Host ("  " + (go version))
-Write-Host ("  node " + (node --version))
+# Les applis Aria se compilent pour Windows x64 avec MSVC (décision 0010). Un Rust installé en GNU échoue plus loin,
+# sur un outil absent (dlltool) : on le dit tout de suite, avec la réparation.
+if ($env:OS -eq 'Windows_NT') {
+    $hoteRust = ((& rustc -vV) | Select-String '^host:\s*(\S+)').Matches | ForEach-Object { $_.Groups[1].Value }
+    if ($hoteRust -and $hoteRust -notlike '*-windows-msvc') {
+        throw ("Rust est installé pour $hoteRust ; les applis Aria demandent MSVC. Installe les Build Tools de " +
+            "Visual Studio (composants VC.Tools.x86.x64 et un SDK Windows 11), puis : " +
+            'rustup set default-host x86_64-pc-windows-msvc')
+    }
+}
 
-Step "Vaultwarden à embarquer depuis $Vaultwarden"
-$exe = Join-Path $Vaultwarden 'vaultwarden.exe'
-$web = Join-Path $Vaultwarden 'web-vault'
-if (-not (Test-Path $exe)) { throw "$exe introuvable. Indique le bon dossier avec -Vaultwarden." }
-if (-not (Test-Path (Join-Path $web 'index.html'))) { throw "$web\index.html introuvable : l'interface web doit être à côté de vaultwarden.exe." }
-Write-Host ("  vaultwarden.exe SHA-256 : " + (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower())
+$work = Join-Path $racine '.work'
+$sortie = Join-Path $work 'sortie'
+# Une jonction à la place de .work ou de .work\sortie mènerait la suppression qui suit hors du dépôt.
+foreach ($d in $work, $sortie) {
+    if ((Test-Path -LiteralPath $d) -and ((Get-Item -LiteralPath $d -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "$d est un lien ou une jonction : rien n'est supprimé. Retire-le, puis relance."
+    }
+}
+if (Test-Path -LiteralPath $sortie) { Remove-Item -LiteralPath $sortie -Recurse -Force }
+New-Item -ItemType Directory -Path $sortie -Force | Out-Null
 
-New-Item -ItemType Directory -Force -Path $Assets | Out-Null
+# Lance un programme natif et s'arrête s'il échoue. Sous PowerShell 5.1, sa sortie d'erreur redirigée (cargo y écrit
+# sa progression) arrêterait le script : on lit son code de retour à la place.
+function Lancer([string]$quoi, [scriptblock]$commande) {
+    $ErrorActionPreference = 'Continue'
+    & $commande
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($code -ne 0) { throw "$quoi a échoué (code $code)." }
+}
 
-# vaultwarden.exe -> vaultwarden.exe.gz
-$gzPath = Join-Path $Assets 'vaultwarden.exe.gz'
-$in  = [IO.File]::OpenRead((Resolve-Path $exe))
-$out = [IO.File]::Create($gzPath)
+# Lit la version d'un outil sans jamais faire échouer le build.
+function Version-De([scriptblock]$commande) {
+    $ErrorActionPreference = 'Continue'
+    $texte = "$(& $commande 2>$null)".Trim()
+    $ErrorActionPreference = 'Stop'
+    if ($texte) { return $texte }
+    return 'inconnue'
+}
+
+Push-Location -LiteralPath (Join-Path $racine 'interface')
 try {
-    $gz = New-Object IO.Compression.GZipStream($out, [IO.Compression.CompressionLevel]::Optimal)
-    try { $in.CopyTo($gz) } finally { $gz.Dispose() }
-} finally {
-    $in.Dispose()
-    $out.Dispose()
+    Lancer "L'installation des paquets de l'interface" { npm ci --no-audit --no-fund }
+    Lancer "La compilation de l'interface" { npm run build }
 }
-Write-Host '  vaultwarden.exe.gz prêt'
+finally { Pop-Location }
 
-# web-vault\ -> web-vault.tar.gz (dossier racine « web-vault »)
-Invoke-Native 'tar.exe' @('-czf', (Join-Path $Assets 'web-vault.tar.gz'), '-C', $Vaultwarden, 'web-vault')
-Write-Host '  web-vault.tar.gz prêt'
-
-# Version affichée dans l'interface (sans retour à la ligne final)
-[IO.File]::WriteAllText((Join-Path $Assets 'version.txt'), $VaultwardenVersion)
-
-Step 'Interface (Svelte)'
-Push-Location $Frontend
+Push-Location -LiteralPath $racine
 try {
-    Invoke-Native 'npm' @('ci', '--no-audit', '--no-fund')
-    Invoke-Native 'npm' @('run', 'build')
-} finally {
-    Pop-Location
+    # custom-protocol : l'interface est embarquée dans l'exe au lieu d'être chargée depuis le serveur de développement.
+    Lancer "La compilation d'Aria Vault" { cargo build --release --locked -p aria-appli --features custom-protocol }
 }
+finally { Pop-Location }
 
-Step 'Ressources Windows (icône, manifeste, version)'
-Push-Location $Src
-try {
-    Invoke-Native 'go' @('run', "github.com/tc-hib/go-winres@$WinresVersion", 'simply',
-        '--arch', 'amd64',
-        '--manifest', 'gui',
-        '--icon', 'build\icon.ico',
-        '--product-name', 'Aria Vault',
-        '--file-description', 'Aria Vault',
-        '--product-version', $Version,
-        '--file-version', $Version,
-        '--copyright', '© 2026 ZedjeK · licence MIT',
-        '--original-filename', 'Aria-Vault.exe',
-        '--out', 'rsrc')
+$cible = Join-Path $racine 'target'
+if ($env:CARGO_TARGET_DIR) { $cible = $env:CARGO_TARGET_DIR }
+$compile = Join-Path $cible 'release\aria-appli.exe'
+if (-not (Test-Path -LiteralPath $compile)) { throw "aria-appli.exe est absent de $cible\release après la compilation." }
+$exe = Join-Path $sortie 'Aria-Vault.exe'
+Copy-Item -LiteralPath $compile -Destination $exe
 
-    Step 'Compilation'
-    $env:GOOS = 'windows'
-    $env:GOARCH = 'amd64'
-    Invoke-Native 'go' @('build', '-trimpath', '-ldflags', "-H windowsgui -s -w -X main.version=$Version", '-o', (Join-Path $Root 'Aria-Vault.exe'), '.')
-} finally {
-    Remove-Item Env:GOOS, Env:GOARCH -ErrorAction SilentlyContinue
-    Pop-Location
-}
-
-Step 'Terminé'
-Write-Host "  Exe prêt : $(Join-Path $Root 'Aria-Vault.exe')" -ForegroundColor Green
+$outils = @(
+    "Rust : $(Version-De { rustc --version })",
+    "Cargo : $(Version-De { cargo --version })",
+    "Node.js : $(Version-De { node --version })",
+    "npm : $(Version-De { npm --version })"
+)
+[IO.File]::WriteAllLines((Join-Path $work 'outils.txt'), [string[]]$outils, (New-Object Text.UTF8Encoding($false)))
+Write-Host "Prêt : $exe ($([math]::Round((Get-Item -LiteralPath $exe).Length / 1MB, 1)) Mo)"
