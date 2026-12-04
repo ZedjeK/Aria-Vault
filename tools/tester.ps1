@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
 Lance les tests d'Aria Vault : runtime Visual C++ lié dans l'exe, interface (svelte-check, vitest), puis Rust
-(cargo deny, rustfmt, clippy, cargo test).
+(cargo deny, rustfmt, clippy, cargo test), et la forme de l'épingle de Vaultwarden (tools\vaultwarden.json).
 
 .DESCRIPTION
 L'interface est compilée avant le Rust : l'exe l'embarque, et clippy compile l'appli telle qu'elle sera livrée.
@@ -90,6 +90,10 @@ function Controler([string]$quoi, [scriptblock]$commande) {
         exit 1
     }
 }
+
+# La version de Vaultwarden à embarquer est épinglée dans tools\vaultwarden.json : on n'en contrôle ici que la forme,
+# hors ligne. La compilation de Vaultwarden n'a lieu que dans la CI de compilation (tools\vaultwarden.ps1).
+Controler 'Épingle de Vaultwarden (tools\vaultwarden.json)' { & (Join-Path $PSScriptRoot 'vaultwarden.ps1') -Verifier }
 
 Push-Location -LiteralPath (Join-Path $racine 'interface')
 try {
