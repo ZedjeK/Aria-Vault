@@ -4,8 +4,8 @@
 //! leurs versions) quand `build.ps1 -Vaultwarden` lui en donne le dossier. Sans cela, l'exe est compilé sans
 //! Vaultwarden (tests, développement) et `EMBARQUE` vaut faux.
 //!
-//! Le moteur qui lance Vaultwarden n'est pas encore là : ce module ne fait que dire ce qui est embarqué, pour que la
-//! release puisse le vérifier sur l'exe lui-même.
+//! Ce module dit ce qui est embarqué, pour que la release puisse le vérifier sur l'exe lui-même, et donne ces octets au
+//! module `moteur`, qui les sort et les vérifie. Le lancement de Vaultwarden n'est pas encore là.
 
 use std::ffi::OsString;
 use std::fs;
@@ -14,6 +14,9 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+
+use crate::moteur::extraction::Archives;
+use crate::moteur::{Erreur, hexa};
 
 // EMBARQUE, MOTEUR_GZ, INTERFACE_TGZ et RELEVE, écrits par build.rs.
 include!(concat!(env!("OUT_DIR"), "/embarque.rs"));
@@ -24,10 +27,34 @@ const ARGUMENT: &str = "--versions-embarquees";
 
 /// L'empreinte SHA-256 d'octets, en hexadécimal minuscule.
 fn empreinte(octets: &[u8]) -> String {
-    Sha256::digest(octets)
-        .iter()
-        .map(|o| format!("{o:02x}"))
-        .collect()
+    hexa(&Sha256::digest(octets))
+}
+
+/// Ce que l'exe embarque, avec les empreintes que le relevé de préparation en donne : de quoi sortir le moteur et
+/// le vérifier (module `moteur`).
+///
+/// # Errors
+/// L'exe est compilé sans Vaultwarden, ou son relevé de préparation est illisible ou sans ces empreintes.
+pub fn archives() -> Result<Archives<'static>, Erreur> {
+    if !EMBARQUE {
+        return Err(Erreur::NonEmbarque);
+    }
+    let releve: Value =
+        serde_json::from_str(RELEVE).map_err(|e| Erreur::Releve(format!("illisible ({e})")))?;
+    let empreinte_de = |objet: &str, champ: &str| {
+        releve
+            .get(objet)
+            .and_then(|o| o.get(champ))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(|| Erreur::Releve(format!("{objet}.{champ} manque")))
+    };
+    Ok(Archives {
+        moteur_gz: MOTEUR_GZ,
+        sha256_exe: empreinte_de("vaultwarden", "sha256Exe")?,
+        interface_tgz: INTERFACE_TGZ,
+        sha256_interface: empreinte_de("interfaceWeb", "sha256")?,
+    })
 }
 
 /// Ce que l'exe embarque : tailles et empreintes recalculées sur les octets eux-mêmes, et le relevé que

@@ -7,6 +7,7 @@
 
 mod commandes;
 mod disque;
+mod moteur;
 mod vaultwarden;
 
 use aria_coeur::fenetre::{self, Appli};
@@ -29,8 +30,12 @@ const IDENTITE: Identite = Identite {
 
 fn main() {
     // Avant tout le reste, sans fenêtre : `Aria-Vault.exe --versions-embarquees <fichier>` écrit ce que l'exe
-    // embarque. La release s'en sert pour vérifier l'exe qu'elle livre.
-    if let Some(code) = vaultwarden::diagnostic(std::env::args_os().skip(1)) {
+    // embarque, `Aria-Vault.exe --extraire-moteur <dossier>` en sort le moteur et le vérifie. La release s'en sert
+    // pour vérifier l'exe qu'elle livre.
+    let arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    if let Some(code) = vaultwarden::diagnostic(arguments.iter().cloned())
+        .or_else(|| moteur::diagnostic(arguments.iter().cloned()))
+    {
         std::process::exit(code);
     }
     fenetre::lancer(

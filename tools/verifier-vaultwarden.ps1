@@ -10,13 +10,16 @@ Contrôles, sur le zip fait par tools\empaqueter.ps1 :
   - l'exe est assez gros pour contenir Vaultwarden et son interface web ;
   - l'exe, lancé avec --versions-embarquees, dit ce qu'il embarque, et les empreintes SHA-256 qu'il recalcule sur ses
     propres octets sont celles de embarque.json (la préparation) et celle de l'épingle pour l'interface web ;
+  - l'exe, lancé avec --extraire-moteur dans un dossier neuf, sort Vaultwarden et son interface web : l'empreinte de
+    vaultwarden.exe est celle de embarque.json, web-vault\index.html existe et la version de l'interface web est celle
+    de l'épingle ;
   - l'archive des sources de Vaultwarden (AGPL-3.0), si elle est à côté du zip, a l'empreinte de embarque.json.
 
 Avec -Empreintes <fichier>, et si tous les contrôles passent, écrit le bloc « Empreintes SHA-256 » des notes de la
 release : celle du zip, celle de l'exe (que la mise à jour de la 0.8.x lit dans les notes) et celle des sources de
 Vaultwarden, qui doivent alors être à côté du zip.
 
-Code de retour non nul au premier contrôle qui échoue. Ne lance l'exe que pour son diagnostic, sans fenêtre.
+Code de retour non nul au premier contrôle qui échoue. Ne lance l'exe que pour ses diagnostics, sans fenêtre.
 
     .\tools\verifier-vaultwarden.ps1
     .\tools\verifier-vaultwarden.ps1 -Zip .work\release\Aria-Vault-0.9.0.zip -Vaultwarden .work\vaultwarden
@@ -123,6 +126,32 @@ try {
                 Controler 'version de Vaultwarden : celle de l''épingle' ($dit.preparation.vaultwarden.version -eq $epingle.vaultwarden.version -and $dit.preparation.vaultwarden.commit -eq $epingle.vaultwarden.commit)
             }
             else { Controler "le diagnostic de l'exe a écrit son relevé" $false }
+        }
+
+        # Le moteur, sorti de l'exe dans un dossier neuf : l'exe doit savoir le sortir, et ce qui sort doit être ce que
+        # la préparation a produit.
+        $dossierMoteur = Join-Path $dossier 'moteur'
+        $processus = Start-Process -FilePath $exe -ArgumentList '--extraire-moteur', "`"$dossierMoteur`"" -PassThru -WindowStyle Hidden
+        $fini = $processus.WaitForExit(120000)
+        if (-not $fini) {
+            try { $processus.Kill() } catch { Write-Verbose "L'exe est déjà arrêté : $($_.Exception.Message)" }
+            Controler "l'exe sort son moteur (--extraire-moteur) en moins de 2 minutes" $false
+        }
+        else {
+            Controler "l'exe sort son moteur (--extraire-moteur, code de sortie $($processus.ExitCode))" ($processus.ExitCode -eq 0)
+            if ($processus.ExitCode -eq 0) {
+                $moteurSorti = Join-Path $dossierMoteur 'vaultwarden.exe'
+                $empreinteSortie = ''
+                if (Test-Path -LiteralPath $moteurSorti -PathType Leaf) { $empreinteSortie = (Get-FileHash -LiteralPath $moteurSorti -Algorithm SHA256).Hash.ToLowerInvariant() }
+                Controler 'le moteur sorti a l''empreinte de la préparation' ($empreinteSortie -eq $releve.vaultwarden.sha256Exe) "(sorti $empreinteSortie, préparation $($releve.vaultwarden.sha256Exe))"
+                Controler "l'interface web sortie a un index.html" (Test-Path -LiteralPath (Join-Path $dossierMoteur 'web-vault\index.html') -PathType Leaf)
+                $fichierNote = Join-Path $dossierMoteur 'extraction.json'
+                if (Test-Path -LiteralPath $fichierNote -PathType Leaf) {
+                    $note = Get-Content -LiteralPath $fichierNote -Raw -Encoding UTF8 | ConvertFrom-Json
+                    Controler "version de l'interface web sortie : celle de l'épingle" ("v$($note.interfaceWeb.version)" -eq $epingle.webVault.version) "(sortie $($note.interfaceWeb.version), épingle $($epingle.webVault.version))"
+                }
+                else { Controler "l'exe a écrit extraction.json" $false }
+            }
         }
     }
     finally { Remove-Item -LiteralPath $dossier -Recurse -Force -ErrorAction SilentlyContinue }
