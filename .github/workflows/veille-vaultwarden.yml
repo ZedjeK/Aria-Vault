@@ -1,0 +1,104 @@
+# Veille Vaultwarden : chaque jour, regarde si dani-garcia/vaultwarden a publié une nouvelle version. Si oui, ouvre une
+# PR qui change l'épingle de tools/vaultwarden.json (version, commit, interface web et son SHA-256), calculée et
+# contrôlée par tools/veille-vaultwarden.ps1.
+#
+# Rien n'est fusionné ni publié par ce workflow : la PR passe par les mêmes contrôles que les autres, le workflow
+# « Vaultwarden » y compile la nouvelle version (il se déclenche sur les changements de l'épingle), et la release reste
+# un tag posé à la main avec ses notes.
+#
+# Une PR ouverte avec le jeton d'un workflow ne déclenche aucun autre workflow. Pour que les contrôles exigés de main
+# tournent quand même, ce workflow lance à la main « tests », « CodeQL » et « Vaultwarden » sur la branche de la PR :
+# un check se rattache au commit, quel que soit l'événement qui l'a produit. Si un contrôle exigé restait en attente
+# faute d'avoir tourné, un commit vide poussé par un humain déclenche tout normalement.
+#
+# Une version déjà proposée, même si sa PR a été fermée sans fusion, n'est jamais reproposée : la branche
+# veille/vaultwarden-<version> ou une PR de ce nom, ouverte ou fermée, suffit à l'arrêter.
+#
+# À la main, pour essayer la chaîne : « gh workflow run "Veille Vaultwarden" -f version=1.37.4 » (une autre version
+# que l'épingle ; la PR peut ensuite être fermée).
+name: Veille Vaultwarden
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # tous les jours vers 5 h 17 UTC
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version précise de Vaultwarden (X.Y.Z). Vide : la dernière release officielle."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: veille-vaultwarden
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  veille:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # la branche veille/vaultwarden-<version>
+      pull-requests: write # la PR et son label
+      actions: write # le lancement de « tests », « CodeQL » et « Vaultwarden » sur cette branche
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # Passée par l'environnement, jamais dans le script : et le script la contrôle (X.Y.Z).
+      VERSION_DEMANDEE: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Chercher une nouvelle version et calculer l'épingle
+        id: veille
+        run: ./tools/veille-vaultwarden.ps1 -Version $env:VERSION_DEMANDEE -Ecrire -Resume "$env:RUNNER_TEMP/resume.md" | Out-Null
+
+      - name: Cette version a-t-elle déjà été proposée ?
+        id: existe
+        if: steps.veille.outputs.nouveau == 'true'
+        env:
+          VERSION: ${{ steps.veille.outputs.version }}
+        run: |
+          $branche = "veille/vaultwarden-$env:VERSION"
+          $prs = @(gh pr list --state all --head $branche --json number --jq '.[].number')
+          if ($LASTEXITCODE -ne 0) { throw "gh pr list a échoué (code $LASTEXITCODE)." }
+          $branches = @(git ls-remote --heads "https://github.com/$env:GITHUB_REPOSITORY.git" $branche)
+          if ($LASTEXITCODE -ne 0) { throw "git ls-remote a échoué (code $LASTEXITCODE)." }
+          $deja = ($prs.Count -gt 0) -or ($branches.Count -gt 0)
+          Write-Host "Branche $branche : PR existante = $($prs.Count -gt 0), branche existante = $($branches.Count -gt 0)."
+          "branche=$branche" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "deja=$("$deja".ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Branche, commit et PR
+        if: steps.veille.outputs.nouveau == 'true' && steps.existe.outputs.deja != 'true'
+        env:
+          VERSION: ${{ steps.veille.outputs.version }}
+          BRANCHE: ${{ steps.existe.outputs.branche }}
+        run: |
+          function Lancer([string]$quoi, [scriptblock]$commande) {
+            & $commande
+            if ($LASTEXITCODE -ne 0) { throw "$quoi a échoué (code $LASTEXITCODE)." }
+          }
+          Lancer 'git config (nom)' { git config user.name 'github-actions[bot]' }
+          Lancer 'git config (adresse)' { git config user.email '41898282+github-actions[bot]@users.noreply.github.com' }
+          Lancer 'git switch' { git switch -c $env:BRANCHE }
+          Lancer 'git add' { git add tools/vaultwarden.json }
+          $titre = "Vaultwarden $env:VERSION : mise à jour de l'épingle"
+          Lancer 'git commit' { git commit --quiet -m $titre -m "Épingle calculée par tools/veille-vaultwarden.ps1 : commit, interface web et SHA-256 contrôlés." }
+          # Le jeton du workflow, par l'URL du dépôt : le dépôt n'a gardé aucun identifiant à l'extraction.
+          Lancer 'git remote set-url' { git remote set-url origin "https://x-access-token:$($env:GH_TOKEN)@github.com/$($env:GITHUB_REPOSITORY).git" }
+          Lancer 'git push' { git push --quiet origin $env:BRANCHE }
+          Lancer 'gh pr create' { gh pr create --base main --head $env:BRANCHE --title $titre --body-file "$env:RUNNER_TEMP/resume.md" --label deps }
+          # Une PR ouverte avec ce jeton ne déclenche rien : les contrôles exigés se lancent ici, sur la branche.
+          foreach ($workflow in 'tests.yml', 'codeql.yml', 'vaultwarden.yml') {
+            Lancer "gh workflow run $workflow" { gh workflow run $workflow --ref $env:BRANCHE }
+          }
+          Write-Host "PR ouverte pour Vaultwarden $env:VERSION ; tests, CodeQL et Vaultwarden lancés sur $env:BRANCHE."
