@@ -2,20 +2,22 @@
 # PR qui change l'épingle de tools/vaultwarden.json (version, commit, interface web et son SHA-256), calculée et
 # contrôlée par tools/veille-vaultwarden.ps1.
 #
-# Rien n'est fusionné ni publié par ce workflow : la PR passe par les mêmes contrôles que les autres, le workflow
-# « Vaultwarden » y compile la nouvelle version (il se déclenche sur les changements de l'épingle), et la release reste
-# un tag posé à la main avec ses notes.
+# Rien n'est fusionné ni publié par ce workflow : la PR passe par les mêmes contrôles que les autres une fois lancés (voir
+# plus bas), le workflow « Vaultwarden » y compile la nouvelle version (il se déclenche sur les changements de l'épingle),
+# et la release reste un tag posé à la main avec ses notes.
 #
-# Une PR ouverte avec le jeton d'un workflow ne déclenche aucun autre workflow. Pour que les contrôles exigés de main
-# tournent quand même, ce workflow lance à la main « tests », « CodeQL » et « Vaultwarden » sur la branche de la PR :
-# un check se rattache au commit, quel que soit l'événement qui l'a produit. Si un contrôle exigé restait en attente
-# faute d'avoir tourné, un commit vide poussé par un humain déclenche tout normalement.
+# Les contrôles de la PR ne partent pas tout seuls. Une PR ouverte avec le jeton d'un workflow ne déclenche aucun autre
+# workflow, et lancer « tests », « CodeQL » et « Vaultwarden » à la main sur la branche ne suffit pas : essayé sur une
+# PR d'essai, tous les contrôles exigés étaient verts mais la fusion restait bloquée, faute de contrôles rattachés à la
+# PR elle-même (les runs « pull_request » restent en attente d'approbation). Un commit vide poussé par un humain sur la
+# branche de la PR déclenche tout normalement, et la PR devient fusionnable : c'est la marche à suivre, écrite dans le
+# corps de la PR (tools/veille-vaultwarden.ps1). Une montée de Vaultwarden se relit de toute façon avant fusion.
 #
 # Une version déjà proposée, même si sa PR a été fermée sans fusion, n'est jamais reproposée : la branche
 # veille/vaultwarden-<version> ou une PR de ce nom, ouverte ou fermée, suffit à l'arrêter.
 #
 # À la main, pour essayer la chaîne : « gh workflow run "Veille Vaultwarden" -f version=1.37.4 » (une autre version
-# que l'épingle ; la PR peut ensuite être fermée).
+# que l'épingle ; la PR peut ensuite être fermée, sa branche supprimée avec).
 name: Veille Vaultwarden
 
 on:
@@ -46,7 +48,6 @@ jobs:
     permissions:
       contents: write # la branche veille/vaultwarden-<version>
       pull-requests: write # la PR et son label
-      actions: write # le lancement de « tests », « CodeQL » et « Vaultwarden » sur cette branche
     env:
       GH_TOKEN: ${{ github.token }}
       # Passée par l'environnement, jamais dans le script : et le script la contrôle (X.Y.Z).
@@ -97,8 +98,4 @@ jobs:
           Lancer 'git remote set-url' { git remote set-url origin "https://x-access-token:$($env:GH_TOKEN)@github.com/$($env:GITHUB_REPOSITORY).git" }
           Lancer 'git push' { git push --quiet origin $env:BRANCHE }
           Lancer 'gh pr create' { gh pr create --base main --head $env:BRANCHE --title $titre --body-file "$env:RUNNER_TEMP/resume.md" --label deps }
-          # Une PR ouverte avec ce jeton ne déclenche rien : les contrôles exigés se lancent ici, sur la branche.
-          foreach ($workflow in 'tests.yml', 'codeql.yml', 'vaultwarden.yml') {
-            Lancer "gh workflow run $workflow" { gh workflow run $workflow --ref $env:BRANCHE }
-          }
-          Write-Host "PR ouverte pour Vaultwarden $env:VERSION ; tests, CodeQL et Vaultwarden lancés sur $env:BRANCHE."
+          Write-Host "PR ouverte pour Vaultwarden $env:VERSION : ses contrôles partent au premier commit poussé sur $env:BRANCHE."
