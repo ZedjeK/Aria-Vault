@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
 Lance les tests d'Aria Vault : runtime Visual C++ lié dans l'exe, interface (svelte-check, vitest), puis Rust
-(cargo deny, rustfmt, clippy, cargo test).
+(cargo deny, rustfmt, clippy, cargo test), et la forme de l'épingle de Vaultwarden (tools\vaultwarden.json).
 
 .DESCRIPTION
 L'interface est compilée avant le Rust : l'exe l'embarque, et clippy compile l'appli telle qu'elle sera livrée.
@@ -91,6 +91,10 @@ function Controler([string]$quoi, [scriptblock]$commande) {
     }
 }
 
+# La version de Vaultwarden à embarquer est épinglée dans tools\vaultwarden.json : on n'en contrôle ici que la forme,
+# hors ligne. La compilation de Vaultwarden n'a lieu que dans la CI de compilation (tools\vaultwarden.ps1).
+Controler 'Épingle de Vaultwarden (tools\vaultwarden.json)' { & (Join-Path $PSScriptRoot 'vaultwarden.ps1') -Verifier }
+
 Push-Location -LiteralPath (Join-Path $racine 'interface')
 try {
     Controler 'Paquets de l''interface' { npm ci --no-audit --no-fund }
@@ -115,6 +119,10 @@ try {
         Write-Warning 'cargo-deny est introuvable : contrôle des dépendances sauté. Installe-le : cargo install cargo-deny --version 0.20.2 --locked'
     }
     Controler 'Mise en forme du Rust (rustfmt)' { cargo fmt --all --check }
+    # Un vrai build, sans les tests : clippy et cargo test compilent aussi les dépendances de développement, dont les
+    # fonctions s'ajoutent à celles du code livré. Une fonction manquante (tokio::select! sans la fonction "macros") ne se
+    # voit alors qu'ici.
+    Controler 'Compilation du Rust sans les tests (cargo check)' { cargo check --workspace --locked }
     Controler 'Contrôles du Rust (clippy)' { cargo clippy --workspace --all-targets --all-features --locked -- -D warnings }
     Controler 'Tests du Rust' { cargo test --workspace --all-features --locked }
 }

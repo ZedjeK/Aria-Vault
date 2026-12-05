@@ -7,7 +7,7 @@ members = ["appli"]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.9.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
@@ -25,6 +25,26 @@ unwrap_used = "deny"
 expect_used = "deny"
 dbg_macro = "deny"
 todo = "deny"
+
+# Les essais de sauvegarde chiffrée dérivent des clés scrypt (128 Mo) : non optimisée, une dérivation prend plusieurs
+# secondes. Ces crates-là, et elles seules, sont optimisées en développement ; le reste garde ses symboles et ses vérifications.
+[profile.dev.package.scrypt]
+opt-level = 3
+
+[profile.dev.package.salsa20]
+opt-level = 3
+
+[profile.dev.package.pbkdf2]
+opt-level = 3
+
+[profile.dev.package.hmac]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.ring]
+opt-level = 3
 
 [profile.release]
 # Un exe petit et rapide : tout optimisé ensemble, sans symboles de débogage.

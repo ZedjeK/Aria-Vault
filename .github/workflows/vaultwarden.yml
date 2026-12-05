@@ -1,0 +1,128 @@
+# Vaultwarden : compile, sur un runner Windows, la version épinglée dans tools/vaultwarden.json (tools/vaultwarden.ps1)
+# et garde le résultat : ce que l'exe embarquera (vaultwarden.exe.gz, web-vault.tar.gz), les sources exactes en
+# AGPL-3.0, les textes de licence et embarque.json.
+#
+# Quand il tourne :
+#   - sur main, quand l'épingle, le script ou ce workflow changent : il remplit le cache que la release relira ;
+#   - sur une PR qui touche l'un d'eux (la veille Vaultwarden, par exemple) : une montée de version qui ne compile pas
+#     se voit avant la fusion. Ce check n'est pas exigé : « tests » reste le seul check obligatoire ;
+#   - à la main : « gh workflow run Vaultwarden --ref main » ;
+#   - appelé par release.yml (workflow_call) : la release en relit le résultat dans l'artefact « vaultwarden » de son
+#     propre passage ; le cache de la même épingle, écrit par main, lui évite la compilation.
+#
+# Le cache a pour clé le contenu de tools/vaultwarden.json : une même épingle ne se compile qu'une fois. Les caches
+# écrits par main sont lisibles par les tags et les autres branches ; ceux d'une PR ne le sont que par elle. Si le
+# script change de façon à changer son résultat, la révision « v1 » de la clé se monte à la main, dans la même PR.
+#
+# Premier passage : compter 20 à 40 minutes (compilation de Vaultwarden et de ses dépendances). Ensuite, un passage sur
+# le cache dure moins d'une minute. Le résultat est aussi joint en artefact pendant 7 jours, pour un build local
+# (« .\build.ps1 -Vaultwarden <dossier> », ajouté avec l'embarquement dans l'exe).
+name: Vaultwarden
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - tools/vaultwarden.json
+      - tools/vaultwarden.ps1
+      - .github/workflows/vaultwarden.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - tools/vaultwarden.json
+      - tools/vaultwarden.ps1
+      - .github/workflows/vaultwarden.yml
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Une PR repoussée annule son passage en cours ; un passage sur main va toujours au bout (il remplit le cache).
+concurrency:
+  group: vaultwarden-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  compiler:
+    runs-on: windows-latest
+    # Une compilation complète prend 20 à 40 minutes : la marge laisse passer un runner lent, pas un blocage.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Vaultwarden déjà préparé pour cette épingle ?
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .work/vaultwarden
+          key: vaultwarden-v1-${{ hashFiles('tools/vaultwarden.json') }}
+
+      # OpenSSL lié statiquement : vcpkg est déjà sur le runner, l'installation n'a lieu qu'au premier passage.
+      - name: Cache d'OpenSSL (vcpkg)
+        id: vcpkg
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: C:\vcpkg\installed
+          key: vcpkg-openssl-x64-windows-static-v1
+
+      - name: OpenSSL statique
+        if: steps.cache.outputs.cache-hit != 'true' && steps.vcpkg.outputs.cache-hit != 'true'
+        run: |
+          vcpkg install openssl:x64-windows-static
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg a échoué (code $LASTEXITCODE)." }
+
+      - name: Préparer Vaultwarden (sources, compilation, interface web, archives)
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          OPENSSL_DIR: C:\vcpkg\installed\x64-windows-static
+        run: ./tools/vaultwarden.ps1
+
+      # Un résultat à moitié vide ne doit jamais partir dans le cache ni dans une release.
+      - name: Contrôler le résultat
+        env:
+          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        run: |
+          $dossier = '.work/vaultwarden'
+          $releve = Get-Content -LiteralPath "$dossier/embarque.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+          if (-not $releve.vaultwarden.compile) { throw 'embarque.json dit que Vaultwarden n''a pas été compilé.' }
+          foreach ($nom in 'vaultwarden.exe.gz', 'web-vault.tar.gz', $releve.sources.nom, 'LICENCE-Vaultwarden-AGPL-3.0.txt', 'LICENCE-interface-web-GPL-3.0.txt') {
+            $fichier = Join-Path $dossier $nom
+            if (-not (Test-Path -LiteralPath $fichier -PathType Leaf)) { throw "$nom est absent de $dossier." }
+            if ((Get-Item -LiteralPath $fichier).Length -le 0) { throw "$nom est vide." }
+          }
+          # Les empreintes du relevé sont celles des fichiers : le cache ne ment pas.
+          $gz = (Get-FileHash -LiteralPath "$dossier/vaultwarden.exe.gz" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($gz -ne $releve.vaultwarden.sha256Gz) { throw "vaultwarden.exe.gz ne correspond pas à embarque.json ($gz)." }
+          $web = (Get-FileHash -LiteralPath "$dossier/web-vault.tar.gz" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($web -ne $releve.interfaceWeb.sha256) { throw "web-vault.tar.gz ne correspond pas à embarque.json ($web)." }
+          $epingle = Get-Content -LiteralPath tools/vaultwarden.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($releve.vaultwarden.version -ne $epingle.vaultwarden.version -or $releve.vaultwarden.commit -ne $epingle.vaultwarden.commit) {
+            throw 'embarque.json ne décrit pas la version épinglée : le cache est périmé.'
+          }
+          $lignes = @(
+            '## Vaultwarden préparé',
+            '',
+            "- Vaultwarden $($releve.vaultwarden.version), commit ``$($releve.vaultwarden.commit)``",
+            "- Interface web $($releve.interfaceWeb.version), SHA-256 ``$($releve.interfaceWeb.sha256)``",
+            "- Sources : $($releve.sources.nom), SHA-256 ``$($releve.sources.sha256)``",
+            "- Compilé avec : $($releve.vaultwarden.rust)",
+            "- Depuis le cache : $($env:CACHE_HIT -eq 'true')"
+          )
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $lignes -Encoding UTF8
+          Get-ChildItem -LiteralPath $dossier | ForEach-Object { '{0,-45} {1,10:N1} Mo' -f $_.Name, ($_.Length / 1MB) }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vaultwarden
+          path: .work/vaultwarden
+          include-hidden-files: true # .work commence par un point : sans cette ligne, l'action ignorerait le dossier
+          if-no-files-found: error
+          retention-days: 7

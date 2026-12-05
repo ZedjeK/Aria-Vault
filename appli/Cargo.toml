@@ -15,14 +15,71 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-build = { version = "2.7.6", features = [] }
 
 [dependencies]
+# La reprise des données (src/reprise) : les secrets de la 0.8.x sont du base64 dans config.json. Déjà dans l'arbre
+# (tauri et le socle), sans la version SIMD qui demande de l'unsafe.
+# Le certificat (src/certificat) : le client ACME, avec ring (comme le TLS du relais) et sans aws-lc-rs, qui demande
+# CMake et NASM sous Windows.
+instant-acme = { version = "0.8.6", default-features = false, features = ["ring", "hyper-rustls", "rcgen"] }
+# Les sauvegardes (src/sauvegarde) : le zip (deflate en Rust, comme les mises à jour du socle), l'heure locale des noms de
+# fichiers (le `time` du socle), et le chiffrement des sauvegardes au format de la 0.8.x : scrypt pour la clé, AES-256-GCM
+# par `ring` (déjà dans l'exe pour le TLS).
+ring = "0.17"
+scrypt = { version = "0.12", default-features = false }
+time = { version = "0.3.55", features = ["formatting", "local-offset", "macros", "parsing"] }
+zip = { version = "9.8.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# Le serveur d'e-mails (src/courriel) : le TLS de Windows (SChannel), celui de `ureq`, déjà dans l'exe.
+native-tls = { version = "0.2", default-features = false }
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # Le socle partagé des applis Aria (décision 0007). Dans le dépôt modèle, par son chemin ; init.ps1 le remplace par
 # la dépendance git du dépôt modèle, épinglée par le tag de sa version.
 aria-coeur = { git = "https://github.com/ZedjeK/Aria-Modele", tag = "v2.2.0", features = ["fenetre"] }
+# Le moteur (src/moteur) : décompression gzip en Rust, comme le zip du socle (zlib-rs, aucun C à compiler), lecture
+# de l'archive tar de l'interface web de Vaultwarden (sans xattr), erreurs en français.
+flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
 serde = { version = "1.0.229", features = ["derive"] }
+# Le relevé de ce que l'exe embarque (src/vaultwarden.rs) : mêmes versions que le socle, aucune crate de plus dans l'exe.
+serde_json = "1.0.154"
+# SHA-1 : la signature des requêtes d'OVHcloud (src/dns/ovh.rs) ; de la famille de sha2, même version de digest.
+sha1 = { version = "0.11.0", default-features = false }
+sha2 = "0.11.1"
+tar = { version = "0.4.46", default-features = false }
 tauri = { version = "2.12.7", features = ["tray-icon"] }
+thiserror = "2.0.21"
+# Les requêtes aux fournisseurs DNS (src/dns) : le client HTTP du socle, avec SChannel et le proxy de Windows.
+ureq = { version = "3.5.2", default-features = false, features = ["native-tls", "win-system-proxy"] }
+# `macros` : le relais et le service du coffre utilisent `tokio::select!`. Les dépendances de développement l'activaient déjà,
+# ce qui cachait son absence à `cargo test` et `cargo clippy --all-targets` : seul un vrai `cargo build` échouait.
+tokio = { version = "1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+hyper = { version = "1", default-features = false, features = ["http1", "server", "client"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio", "client-legacy", "http1"] }
+http-body-util = "0.1"
+bytes = "1"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62.2", features = ["Win32_Storage_FileSystem"] }
+# JobObjects, Security, Threading et Foundation : le job qui rattache Vaultwarden à l'exe (src/moteur/processus.rs).
+# IpHelper, Ndis et WinSock : le nom et l'adresse MAC de la carte réseau (src/ipdyn/locale.rs).
+# Power : `SetThreadExecutionState`, qui empêche la mise en veille (src/eveil.rs).
+# Security_Cryptography : DPAPI sans entropie, comme la 0.8.x, pour lire ses secrets (src/reprise/dpapi_ancien.rs).
+windows = { version = "0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Cryptography",
+  "Win32_Storage_FileSystem",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_Networking_WinSock",
+  "Win32_System_JobObjects",
+  "Win32_System_Power",
+  "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+rcgen = { version = "0.14.11", default-features = false, features = ["ring", "pem", "crypto"] }
+# Même version que le socle : des dossiers jetables pour les tests, jamais le vrai dossier de données.
+tempfile = "3.27.0"
+tokio = { version = "1", features = ["macros", "test-util", "rt", "time"] }
 
 [lints]
 workspace = true
