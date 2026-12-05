@@ -116,7 +116,7 @@ pub(super) fn generale(message: impl Into<String>) -> ErreursDeSaisie {
 
 /// Une adresse e-mail plausible : une arobase, rien d'autre qu'un nom et un domaine, pas d'espace. Elle sert à
 /// prévenir de l'expiration d'un certificat ; Let's Encrypt la juge lui-même.
-fn email_plausible(email: &str) -> bool {
+pub(super) fn email_plausible(email: &str) -> bool {
     let Some((nom, domaine)) = email.split_once('@') else {
         return false;
     };

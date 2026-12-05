@@ -30,6 +30,10 @@ const COMMANDES_APPLI: &[&str] = &[
     "enregistrer_le_push",
     "desactiver_le_push",
     "regler_un_interrupteur_du_coffre",
+    // Les e-mails (src/coffre/smtp.rs).
+    "enregistrer_le_smtp",
+    "desactiver_le_smtp",
+    "tester_le_smtp",
 ];
 
 /// Ce que `tools\vaultwarden.ps1` prépare, et que l'exe embarque.
