@@ -28,6 +28,8 @@
     "allow-regler-le-chiffrement-des-sauvegardes",
     "allow-sauvegarder-maintenant",
     "allow-restaurer-une-sauvegarde",
-    "allow-importer-un-ancien-coffre"
+    "allow-importer-un-ancien-coffre",
+    "allow-exporter-les-reglages",
+    "allow-importer-les-reglages"
   ]
 }

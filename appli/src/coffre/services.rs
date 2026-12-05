@@ -57,16 +57,22 @@ fn cle_plausible(cle: &str) -> bool {
     (8..=200).contains(&cle.len()) && cle.chars().all(|c| c.is_ascii_graphic())
 }
 
-/// Enregistre la synchronisation instantanée : région, identifiant, et clé chiffrée. Une clé vide garde celle qui est
-/// rangée, si elle est là. Rien n'est écrit si un champ est refusé.
+/// La synchronisation instantanée telle qu'elle sera rangée, une fois validée.
+pub(super) struct PushValide {
+    pub parametres: ParametresPush,
+    /// La clé à ranger ; rien pour garder celle qui est rangée.
+    pub cle: Option<String>,
+}
+
+/// Valide une saisie du push, sans rien écrire. `cle_rangee` : une clé est déjà rangée (et un push réglé), qu'une clé vide
+/// peut donc garder.
 ///
 /// # Errors
-/// Un message par champ refusé : région, identifiant, clé (sans citer la valeur saisie), ou `general`.
-pub fn ranger_le_push(
-    dossier: &Dossier,
-    protection: &impl Protection,
+/// Un message par champ refusé : région, identifiant, clé (sans citer la valeur saisie).
+pub(super) fn valider_le_push(
     saisie: &SaisieDuPush,
-) -> Result<Parametres, ErreursDeSaisie> {
+    cle_rangee: bool,
+) -> Result<PushValide, ErreursDeSaisie> {
     let mut erreurs = ErreursDeSaisie::new();
     let region = saisie.region.trim().to_lowercase();
     if !REGIONS_DU_PUSH.contains(&region.as_str()) {
@@ -82,19 +88,15 @@ pub fn ranger_le_push(
             "l'Installation ID ressemble à xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx".to_owned(),
         );
     }
-    let coffre = Coffre::du_dossier(dossier, protection);
-    let mut reglages = Reglages::charger(dossier);
-    let mut parametres: Parametres = reglages.de_l_appli();
     let cle = saisie.cle.trim();
     // `None` : garder la clé rangée ; `Some` : en ranger une nouvelle.
     let nouvelle_cle = if cle.is_empty() {
-        let rangee = parametres.push.is_some() && coffre.lire(SECRET_PUSH).ok().flatten().is_some();
-        if !rangee {
+        if !cle_rangee {
             erreurs.insert("cle".to_owned(), "l'Installation Key est obligatoire".to_owned());
         }
         None
     } else if cle_plausible(cle) {
-        Some(cle)
+        Some(cle.to_owned())
     } else {
         erreurs.insert(
             "cle".to_owned(),
@@ -105,14 +107,35 @@ pub fn ranger_le_push(
     if !erreurs.is_empty() {
         return Err(erreurs);
     }
+    Ok(PushValide {
+        parametres: ParametresPush { region, id },
+        cle: nouvelle_cle,
+    })
+}
+
+/// Enregistre la synchronisation instantanée : région, identifiant, et clé chiffrée. Une clé vide garde celle qui est
+/// rangée, si elle est là. Rien n'est écrit si un champ est refusé.
+///
+/// # Errors
+/// Un message par champ refusé : région, identifiant, clé (sans citer la valeur saisie), ou `general`.
+pub fn ranger_le_push(
+    dossier: &Dossier,
+    protection: &impl Protection,
+    saisie: &SaisieDuPush,
+) -> Result<Parametres, ErreursDeSaisie> {
+    let coffre = Coffre::du_dossier(dossier, protection);
+    let mut reglages = Reglages::charger(dossier);
+    let mut parametres: Parametres = reglages.de_l_appli();
+    let cle_rangee = parametres.push.is_some() && coffre.lire(SECRET_PUSH).ok().flatten().is_some();
+    let valide = valider_le_push(saisie, cle_rangee)?;
     // La clé d'abord : si les réglages échouent ensuite, il reste une clé sans réglage, qui ne sert à rien mais ne
     // fait rien non plus ; l'inverse activerait un push sans clé.
-    if let Some(cle) = nouvelle_cle {
+    if let Some(cle) = &valide.cle {
         coffre
             .enregistrer(SECRET_PUSH, cle)
             .map_err(|e| generale(format!("la clé n'a pas pu être rangée : {e}")))?;
     }
-    parametres.push = Some(ParametresPush { region, id });
+    parametres.push = Some(valide.parametres);
     enregistrer(dossier, &mut reglages, &parametres)?;
     Ok(parametres)
 }

@@ -9,6 +9,8 @@
 <script lang="ts">
   import { ASavoir, Bouton, Dialogue, Panneau, TacheEnCours, messageErreur, taches } from 'aria-interface';
   import {
+    exporterLesReglages,
+    importerLesReglages,
     importerUnAncienCoffre,
     lireLesSauvegardes,
     ouvrirLeDossierDesSauvegardes,
@@ -38,12 +40,14 @@
     etat: EtatCoffre | null;
     /** Les secondes depuis 1970, mises à jour toutes les minutes par l'appli. */
     maintenant: number;
+    /** Dit à l'appli qu'un réglage lu au démarrage de Vaultwarden vient de changer. */
+    marquer: () => void;
     signaler: (texte: string, erreur?: boolean) => void;
     /** Relit l'état et les réglages, après un geste qui les change. */
     rafraichir: () => Promise<void>;
   }
 
-  let { reglages, etat, maintenant, signaler, rafraichir }: Props = $props();
+  let { reglages, etat, maintenant, marquer, signaler, rafraichir }: Props = $props();
 
   let vue = $state<VueDesSauvegardes | null>(null);
   let enCours = $state(false);
@@ -68,6 +72,15 @@
   let cheminImport = $state('');
   let importDemande = $state(false);
 
+  // L'export et l'import des réglages d'Aria (un fichier .ariavault chiffré par une phrase).
+  let cheminExport = $state('');
+  let phraseExport = $state('');
+  let confirmationExport = $state('');
+  let noteeExport = $state(false);
+  let cheminReglages = $state('');
+  let phraseReglages = $state('');
+  let importDesReglagesDemande = $state(false);
+
   const operations = $derived(
     Object.values(taches).filter((t) =>
       ['Sauvegarde du coffre', 'Restauration du coffre', "Import d'un ancien coffre"].includes(t.libelle),
@@ -77,6 +90,7 @@
   const peutSauvegarder = $derived(raison === null && !enCours);
   const occupe = $derived(enCours || (etat?.operation ?? null) !== null);
   const phraseOk = $derived(phraseValide(phrase, confirmation, notee));
+  const exportPret = $derived(cheminExport.trim() !== '' && phraseValide(phraseExport, confirmationExport, noteeExport));
   /** Une sauvegarde chiffrée sans phrase rangée sur ce PC : la phrase est à donner à la restauration. */
   const phraseObligatoire = $derived(aRestaurer?.chiffree === true && (vue?.chiffrees !== true || messageDePhrase !== null));
 
@@ -86,6 +100,8 @@
       if (!dossierRempli) {
         dossierRempli = true;
         dossierSaisi = vue.dossier;
+        // Le fichier de réglages se propose dans le dossier des sauvegardes, s'il est choisi.
+        if (vue.dossier !== '' && cheminExport === '') cheminExport = `${vue.dossier}\\`;
       }
     } catch (e) {
       signaler(messageErreur(e), true);
@@ -211,6 +227,27 @@
           ? 'Coffre restauré.'
           : `Coffre restauré. L’ancien est mis de côté, rien n’est supprimé : ${issue.ancien}`,
       );
+    });
+  }
+
+  const exporterLesReglagesDAria = () =>
+    faire(async () => {
+      const ecrit = await exporterLesReglages(cheminExport, phraseExport);
+      // La phrase ne reste pas dans la page.
+      phraseExport = confirmationExport = '';
+      noteeExport = false;
+      signaler(`Réglages exportés dans un fichier entièrement chiffré : ${ecrit}`);
+    });
+
+  async function importerLesReglagesDAria() {
+    importDesReglagesDemande = false;
+    await faire(async () => {
+      const resultat = await importerLesReglages(cheminReglages, phraseReglages);
+      cheminReglages = '';
+      phraseReglages = '';
+      // Vaultwarden lit le push, les e-mails et les invitations à son démarrage.
+      marquer();
+      signaler(`Réglages importés pour ${resultat.domaine}, identifiants DNS compris. Applique-les depuis la page Services.`);
     });
   }
 
@@ -353,6 +390,56 @@
   </div>
 </Panneau>
 
+<Panneau titre="Réglages d’Aria">
+  <p class="discret">
+    Pour passer ton domaine, tes identifiants DNS, la synchronisation instantanée et les e-mails d’un PC à l’autre : un
+    fichier <span class="code">.ariavault</span>, <b>entièrement chiffré</b> par une phrase de passe. Sans elle, rien n’y est
+    lisible.
+  </p>
+  <div class="champ">
+    <label for="chemin-export">Où écrire le fichier</label>
+    <input id="chemin-export" type="text" bind:value={cheminExport} placeholder="D:\Sauvegardes\reglages.ariavault" autocomplete="off" spellcheck="false" />
+    <small class="discret">Un chemin complet, ou un dossier (le fichier s’appelle alors reglages.ariavault). Un fichier qui existe déjà n’est jamais écrasé.</small>
+  </div>
+  <div class="champs">
+    <div class="champ">
+      <label for="phrase-export">Phrase de passe du fichier</label>
+      <input id="phrase-export" type="password" bind:value={phraseExport} autocomplete="new-password" spellcheck="false" />
+      <small class="discret">Au moins {PHRASE_MIN} caractères.</small>
+    </div>
+    <div class="champ">
+      <label for="phrase-export-confirmation">Même phrase, encore une fois</label>
+      <input id="phrase-export-confirmation" type="password" bind:value={confirmationExport} autocomplete="new-password" spellcheck="false" />
+      {#if confirmationExport !== '' && confirmationExport !== phraseExport}<small class="erreur-champ">Les deux phrases ne sont pas les mêmes.</small>{/if}
+    </div>
+  </div>
+  <label class="case">
+    <input type="checkbox" bind:checked={noteeExport} />
+    <span>J’ai noté cette phrase en lieu sûr : sans elle, le fichier est illisible.</span>
+  </label>
+  <div class="actions">
+    <Bouton desactive={occupe || !exportPret} onclick={exporterLesReglagesDAria}>Exporter mes réglages</Bouton>
+  </div>
+  <hr class="separation" />
+  <div class="champs">
+    <div class="champ">
+      <label for="chemin-reglages">Fichier de réglages à importer</label>
+      <input id="chemin-reglages" type="text" bind:value={cheminReglages} placeholder="D:\Sauvegardes\reglages.ariavault" autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="champ">
+      <label for="phrase-reglages">Phrase de passe du fichier</label>
+      <input id="phrase-reglages" type="password" bind:value={phraseReglages} autocomplete="off" spellcheck="false" />
+    </div>
+  </div>
+  <p class="discret">
+    L’import remplace ton domaine, ton fournisseur DNS et ses identifiants ; la synchronisation instantanée et les e-mails ne
+    sont remplacés que si le fichier les contient. Un fichier refusé ne change rien.
+  </p>
+  <div class="actions">
+    <Bouton desactive={occupe || cheminReglages.trim() === '' || phraseReglages === ''} onclick={() => (importDesReglagesDemande = true)}>Importer…</Bouton>
+  </div>
+</Panneau>
+
 {#if aRestaurer}
   <Dialogue titre="Restaurer cette sauvegarde ?" fermer={fermerLaRestauration}>
     <ASavoir>
@@ -376,6 +463,18 @@
     {#snippet pied()}
       <Bouton genre="discret" desactive={enCours} onclick={fermerLaRestauration}>Annuler</Bouton>
       <Bouton genre="principal" desactive={enCours || (phraseObligatoire && phraseDeRestauration === '')} onclick={restaurer}>Restaurer</Bouton>
+    {/snippet}
+  </Dialogue>
+{:else if importDesReglagesDemande}
+  <Dialogue titre="Importer ces réglages ?" fermer={() => (importDesReglagesDemande = false)}>
+    <ASavoir>
+      Ton domaine, ton fournisseur DNS et ses identifiants sont remplacés par ceux du fichier. Ceux d’avant ne sont pas
+      gardés : exporte-les d’abord si tu veux pouvoir y revenir.
+    </ASavoir>
+    <p class="code">{cheminReglages.trim()}</p>
+    {#snippet pied()}
+      <Bouton genre="discret" onclick={() => (importDesReglagesDemande = false)}>Annuler</Bouton>
+      <Bouton genre="principal" onclick={importerLesReglagesDAria}>Importer</Bouton>
     {/snippet}
   </Dialogue>
 {:else if importDemande}
@@ -485,5 +584,11 @@
   .grand {
     min-width: 0;
     word-break: break-all;
+  }
+
+  .separation {
+    margin: 18px 0 8px;
+    border: 0;
+    border-top: 1px solid var(--ligne);
   }
 </style>

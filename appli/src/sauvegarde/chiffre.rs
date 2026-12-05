@@ -10,6 +10,9 @@
 //! nonce de chaque bloc est `préfixe | compteur (4 o, grand-boutiste) | dernier (1 o)` ; l'en-tête entier est la donnée
 //! authentifiée de chaque bloc. Un bloc retiré, déplacé ou ajouté, un fichier tronqué, le moindre octet changé :
 //! le déchiffrement échoue. Rien n'est écrit avant que son bloc soit authentifié.
+//!
+//! Le même en-tête sert aux **réglages exportés** (`.ariavault`, magie `ARIAVLT2`), en un seul bloc : `sceller` et
+//! `ouvrir`. L'en-tête y porte un nonce de 12 octets au lieu du préfixe de 7, et le contenu suit, étiquette comprise.
 
 use std::io::{self, Read, Write};
 
@@ -21,6 +24,8 @@ pub const PHRASE_MIN: usize = 8;
 
 /// Le premier mot d'une sauvegarde chiffrée.
 pub const MAGIE_SAUVEGARDE: &[u8; 8] = b"ARIABAK1";
+/// Le premier mot d'un fichier de réglages exporté.
+pub const MAGIE_REGLAGES: &[u8; 8] = b"ARIAVLT2";
 
 /// Les paramètres de scrypt qu'on écrit : recommandés pour un usage interactif (~0,3 s, 128 Mo).
 const LOG_N: u8 = 17;
@@ -33,6 +38,8 @@ const MEMOIRE_MAX: u128 = 256 << 20;
 
 const TAILLE_BASE: usize = 8 + 3 + 16;
 const TAILLE_ENTETE: usize = TAILLE_BASE + 7;
+/// L'en-tête d'un contenu scellé en un bloc : le nonce complet (12 octets) remplace le préfixe de 7.
+const TAILLE_ENTETE_SCELLE: usize = TAILLE_BASE + 12;
 const TAILLE_BLOC: usize = 64 << 10;
 const TAILLE_ETIQUETTE: usize = 16;
 
@@ -142,11 +149,13 @@ fn remplir(src: &mut impl Read, tampon: &mut Vec<u8>, max: usize) -> io::Result<
 }
 
 /// Un en-tête neuf : magie, paramètres, sel et préfixe de nonce tirés au hasard.
-fn entete_neuf(magie: &[u8; 8], log_n: u8) -> Resultat<Vec<u8>> {
-    let mut entete = Vec::with_capacity(TAILLE_ENTETE);
+///
+/// `en_plus` : les octets tirés au hasard après le sel de 16 octets (7 pour un flux, 12 pour un contenu scellé).
+fn entete_neuf(magie: &[u8; 8], log_n: u8, en_plus: usize) -> Resultat<Vec<u8>> {
+    let mut entete = Vec::with_capacity(TAILLE_BASE + en_plus);
     entete.extend_from_slice(magie);
     entete.extend_from_slice(&[log_n, R, P]);
-    let mut alea = [0u8; 16 + 7];
+    let mut alea = vec![0u8; 16 + en_plus];
     SystemRandom::new()
         .fill(&mut alea)
         .map_err(|_| ErreurChiffre::Hasard)?;
@@ -172,7 +181,7 @@ fn chiffrer_avec(
     log_n: u8,
 ) -> Resultat<()> {
     verifier_la_phrase(phrase)?;
-    let entete = entete_neuf(magie, log_n)?;
+    let entete = entete_neuf(magie, log_n, 7)?;
     let cle = cle_de(phrase, &entete)?;
     dst.write_all(&entete)?;
     let prefixe = entete.get(TAILLE_BASE..).ok_or(ErreurChiffre::Format)?;
@@ -247,6 +256,57 @@ pub fn dechiffrer(dst: &mut impl Write, src: &mut impl Read, phrase: &str, magie
         remplir(src, &mut tampon, taille_scellee + 1)?;
         compteur = compteur.checked_add(1).ok_or(ErreurChiffre::TropVolumineux)?;
     }
+}
+
+/// Chiffre un petit contenu en un seul bloc (un fichier de réglages).
+///
+/// # Errors
+/// Phrase trop courte, ou chiffrement impossible.
+pub fn sceller(phrase: &str, magie: &[u8; 8], clair: &[u8]) -> Resultat<Vec<u8>> {
+    sceller_avec(phrase, magie, clair, LOG_N)
+}
+
+/// `sceller`, avec un coût de scrypt choisi (les essais en prennent un petit).
+fn sceller_avec(phrase: &str, magie: &[u8; 8], clair: &[u8], log_n: u8) -> Resultat<Vec<u8>> {
+    verifier_la_phrase(phrase)?;
+    let entete = entete_neuf(magie, log_n, 12)?;
+    let cle = cle_de(phrase, &entete)?;
+    let nonce = nonce_scelle(&entete)?;
+    let mut contenu = clair.to_vec();
+    cle.seal_in_place_append_tag(nonce, Aad::from(entete.as_slice()), &mut contenu)
+        .map_err(|_| ErreurChiffre::Parametres)?;
+    let mut sortie = entete;
+    sortie.extend_from_slice(&contenu);
+    Ok(sortie)
+}
+
+/// Le nonce d'un contenu scellé : les 12 octets qui suivent le sel dans l'en-tête.
+fn nonce_scelle(entete: &[u8]) -> Resultat<Nonce> {
+    let octets: [u8; 12] = entete
+        .get(TAILLE_BASE..TAILLE_ENTETE_SCELLE)
+        .and_then(|n| n.try_into().ok())
+        .ok_or(ErreurChiffre::Format)?;
+    Ok(Nonce::assume_unique_for_key(octets))
+}
+
+/// Déchiffre un contenu produit par [`sceller`].
+///
+/// # Errors
+/// Format inconnu, phrase absente ou incorrecte, contenu altéré.
+pub fn ouvrir(phrase: &str, magie: &[u8; 8], donnees: &[u8]) -> Resultat<Vec<u8>> {
+    if donnees.len() <= TAILLE_ENTETE_SCELLE || !est_chiffre(donnees, magie) {
+        return Err(ErreurChiffre::Format);
+    }
+    if phrase.is_empty() {
+        return Err(ErreurChiffre::PhraseAbsente);
+    }
+    let (entete, corps) = donnees.split_at(TAILLE_ENTETE_SCELLE);
+    let cle = cle_de(phrase, entete)?;
+    let mut contenu = corps.to_vec();
+    let clair = cle
+        .open_in_place(nonce_scelle(entete)?, Aad::from(entete), &mut contenu)
+        .map_err(|_| ErreurChiffre::Phrase)?;
+    Ok(clair.to_vec())
 }
 
 #[cfg(test)]

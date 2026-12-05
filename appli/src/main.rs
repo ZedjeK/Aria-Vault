@@ -87,6 +87,8 @@ fn main() {
                 coffre::sauvegardes::sauvegarder_maintenant,
                 coffre::sauvegardes::restaurer_une_sauvegarde,
                 coffre::sauvegardes::importer_un_ancien_coffre,
+                coffre::export::exporter_les_reglages,
+                coffre::export::importer_les_reglages,
             ],
         )
         // Le service du coffre : son état, son démarrage, sa surveillance, son arrêt (voir `coffre::greffon`).

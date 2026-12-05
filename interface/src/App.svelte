@@ -94,7 +94,14 @@
     {:else if page === 'https'}
       <Https {reglages} {fournisseurs} {etat} {maintenant} signaler={outils.signaler} {rafraichir} />
     {:else if page === 'sauvegardes'}
-      <Sauvegardes {reglages} {etat} {maintenant} signaler={outils.signaler} {rafraichir} />
+      <Sauvegardes
+        {reglages}
+        {etat}
+        {maintenant}
+        marquer={() => (processusAuChangement = processusDuMoteur(etat))}
+        signaler={outils.signaler}
+        {rafraichir}
+      />
     {:else if page === 'services'}
       <Services
         {reglages}
