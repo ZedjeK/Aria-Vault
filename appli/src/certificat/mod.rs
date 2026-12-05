@@ -242,6 +242,19 @@ mod tests {
                 })
             }
         }
+        // Le certificat ne touche jamais à l'enregistrement A du domaine : ce faux le refuse s'il y est poussé.
+        fn lire_a(&self, _domaine: &str) -> Result<Option<std::net::Ipv4Addr>, ErreurDns> {
+            Err(ErreurDns::Reponse {
+                fournisseur: "Faux",
+                quoi: "le certificat ne lit pas l'adresse",
+            })
+        }
+        fn publier_a(&self, _domaine: &str, _ip: std::net::Ipv4Addr) -> Result<(), ErreurDns> {
+            Err(ErreurDns::Reponse {
+                fournisseur: "Faux",
+                quoi: "le certificat ne publie pas l'adresse",
+            })
+        }
     }
 
     fn dns(poser_ok: bool, retirer_ok: bool, appels: &Arc<Mutex<Vec<String>>>) -> Arc<dyn Dns> {

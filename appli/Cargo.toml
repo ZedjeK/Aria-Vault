@@ -59,6 +59,7 @@ bytes = "1"
 
 [target.'cfg(windows)'.dependencies]
 # JobObjects, Security, Threading et Foundation : le job qui rattache Vaultwarden à l'exe (src/moteur/processus.rs).
+# IpHelper, Ndis et WinSock : le nom et l'adresse MAC de la carte réseau (src/ipdyn/locale.rs).
 # Power : `SetThreadExecutionState`, qui empêche la mise en veille (src/eveil.rs).
 # Security_Cryptography : DPAPI sans entropie, comme la 0.8.x, pour lire ses secrets (src/reprise/dpapi_ancien.rs).
 windows = { version = "0.62.2", features = [
@@ -66,6 +67,9 @@ windows = { version = "0.62.2", features = [
   "Win32_Security",
   "Win32_Security_Cryptography",
   "Win32_Storage_FileSystem",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_Networking_WinSock",
   "Win32_System_JobObjects",
   "Win32_System_Power",
   "Win32_System_Threading",

@@ -6,7 +6,7 @@
 //! - `relais` : le relais HTTPS sur le 443 ;
 //! - `options` : les options de Vaultwarden, tirées des réglages et des secrets.
 
-mod certificats;
+pub mod certificats;
 pub mod heritage;
 mod moteur;
 pub mod options;

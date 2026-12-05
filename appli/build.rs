@@ -45,6 +45,9 @@ const COMMANDES_APPLI: &[&str] = &[
     // L'export et l'import des réglages (src/coffre/export.rs).
     "exporter_les_reglages",
     "importer_les_reglages",
+    // La publication de l'IP (src/coffre/ip.rs).
+    "lire_l_ip",
+    "verifier_l_ip_maintenant",
 ];
 
 /// Ce que `tools\vaultwarden.ps1` prépare, et que l'exe embarque.

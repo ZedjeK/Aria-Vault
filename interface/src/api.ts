@@ -162,7 +162,7 @@ export interface SaisieDuPush {
 }
 
 /** Un réglage que l'on coche ou décoche. */
-export type Interrupteur = 'inscriptions' | 'invitations' | 'veille' | 'sauvegardeAuto';
+export type Interrupteur = 'inscriptions' | 'invitations' | 'veille' | 'sauvegardeAuto' | 'ipAuto';
 
 /** Range le push (région, identifiant, clé chiffrée). Refus : `ErreursDeSaisie`. */
 export const enregistrerLePush = (saisie: SaisieDuPush): Promise<Parametres> =>
@@ -284,3 +284,46 @@ export const exporterLesReglages = (chemin: string, phrase: string): Promise<str
 /** Importe un fichier de réglages. Rien n'est modifié si le fichier ou la phrase sont refusés. */
 export const importerLesReglages = (chemin: string, phrase: string): Promise<ResultatDImport> =>
   invoke<ResultatDImport>('importer_les_reglages', { chemin, phrase });
+
+// ---------------------------------------------------------------------------------------------------------------
+// La publication de l'adresse IP (appli\src\coffre\ip.rs) : l'adresse de ce PC est publiée chez le fournisseur DNS, pour
+// que le domaine pointe vers lui. Seules les adresses de réseau local sont publiées.
+// ---------------------------------------------------------------------------------------------------------------
+/** La carte réseau de ce PC qui mène à Internet. */
+export interface CarteReseau {
+  ip: string;
+  /** Son nom (`Ethernet`, `Wi-Fi`) ; vide si Windows ne le donne pas. */
+  interface: string;
+  /** Son adresse MAC, comme `ipconfig /all` l'écrit ; vide si Windows ne la donne pas. */
+  mac: string;
+}
+
+/** Ce que l'interface voit de l'adresse IP. */
+export interface VueDeLIp {
+  /** La publication automatique est activée. */
+  actif: boolean;
+  locale: CarteReseau | null;
+  /** L'adresse enregistrée chez le fournisseur. */
+  publiee: string | null;
+  /** La dernière vérification réussie (RFC 3339). */
+  verifie: string | null;
+  /** La dernière mise à jour faite par Aria (RFC 3339). */
+  modifie: string | null;
+  erreur: string | null;
+  avertissement: string | null;
+  /** Le domaine et les identifiants DNS sont réglés. */
+  configure: boolean;
+  domaine: string;
+}
+
+export interface ResultatDeLaVerification {
+  vue: VueDeLIp;
+  /** L'adresse a été publiée ou mise à jour. */
+  message: string | null;
+}
+
+export const lireLIp = (): Promise<VueDeLIp> => invoke<VueDeLIp>('lire_l_ip');
+
+/** Vérifie l'adresse maintenant : la lit, et la publie si c'est activé et nécessaire. */
+export const verifierLIpMaintenant = (): Promise<ResultatDeLaVerification> =>
+  invoke<ResultatDeLaVerification>('verifier_l_ip_maintenant');

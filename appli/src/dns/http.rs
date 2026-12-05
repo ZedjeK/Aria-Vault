@@ -19,6 +19,7 @@ const TAILLE_MAX: u64 = 1 << 20;
 pub enum Methode {
     Get,
     Post,
+    Put,
     Patch,
     Delete,
 }
@@ -29,6 +30,7 @@ impl Methode {
         match self {
             Self::Get => "GET",
             Self::Post => "POST",
+            Self::Put => "PUT",
             Self::Patch => "PATCH",
             Self::Delete => "DELETE",
         }
@@ -317,8 +319,15 @@ mod tests {
     #[test]
     fn les_noms_de_methodes() {
         assert_eq!(
-            [Methode::Get, Methode::Post, Methode::Patch, Methode::Delete].map(Methode::nom),
-            ["GET", "POST", "PATCH", "DELETE"]
+            [
+                Methode::Get,
+                Methode::Post,
+                Methode::Put,
+                Methode::Patch,
+                Methode::Delete
+            ]
+            .map(Methode::nom),
+            ["GET", "POST", "PUT", "PATCH", "DELETE"]
         );
     }
 }

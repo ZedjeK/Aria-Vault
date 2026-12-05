@@ -30,6 +30,8 @@
     "allow-restaurer-une-sauvegarde",
     "allow-importer-un-ancien-coffre",
     "allow-exporter-les-reglages",
-    "allow-importer-les-reglages"
+    "allow-importer-les-reglages",
+    "allow-lire-l-ip",
+    "allow-verifier-l-ip-maintenant"
   ]
 }

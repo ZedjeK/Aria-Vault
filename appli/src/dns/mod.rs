@@ -19,6 +19,7 @@ mod ovh;
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::net::Ipv4Addr;
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -318,6 +319,24 @@ pub trait Dns: Send + Sync {
     /// # Errors
     /// Pas de réponse, jeton refusé, réponse inattendue.
     fn retirer_txt(&self, pose: &Pose) -> Result<(), ErreurDns>;
+
+    /// L'adresse IPv4 de l'enregistrement A du domaine chez le fournisseur ; rien s'il n'y en a pas encore. Chez
+    /// DuckDNS, rien non plus : son API ne lit pas sans modifier (voir `lecture_par_dns_public`).
+    ///
+    /// # Errors
+    /// Pas de réponse, jeton refusé, zone introuvable, réponse inattendue.
+    fn lire_a(&self, domaine: &str) -> Result<Option<Ipv4Addr>, ErreurDns>;
+
+    /// Fait pointer le domaine vers cette adresse : remplace son enregistrement A, ou le crée.
+    ///
+    /// # Errors
+    /// Pas de réponse, jeton refusé, zone introuvable, réponse inattendue.
+    fn publier_a(&self, domaine: &str, ip: Ipv4Addr) -> Result<(), ErreurDns>;
+
+    /// L'adresse publiée ne se lit pas par l'API du fournisseur mais par une requête DNS publique (DuckDNS).
+    fn lecture_par_dns_public(&self) -> bool {
+        false
+    }
 }
 
 /// Pourquoi un fournisseur n'a pas fait ce qu'on lui demandait. Jamais de secret ni d'URL dedans.

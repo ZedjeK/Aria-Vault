@@ -406,6 +406,8 @@ pub mod export;
 #[cfg(windows)]
 pub mod greffon;
 #[cfg(windows)]
+pub mod ip;
+#[cfg(windows)]
 pub mod reel;
 #[cfg(windows)]
 pub mod reglages;

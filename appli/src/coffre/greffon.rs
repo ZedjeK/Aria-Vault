@@ -23,6 +23,7 @@ use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{AppHandle, Manager, RunEvent, Wry};
 
 use super::commandes::{ServiceCoffre, arreter_a_la_sortie};
+use super::ip::{ServiceIp, boucle as boucle_ip};
 use super::sauvegardes::{boucle_quotidienne, reparer_au_lancement};
 use super::{ErreurCoffre, EtatMoteur};
 
@@ -65,11 +66,14 @@ pub fn greffon(arguments: Vec<String>) -> TauriPlugin<Wry> {
                 reparer_au_lancement(&dossier);
             }
             app.manage(ServiceCoffre::new(dossier));
+            app.manage(ServiceIp::new());
             if demarrer {
                 let pour_la_boucle = app.clone();
                 tauri::async_runtime::spawn(async move { boucle(pour_la_boucle).await });
                 let pour_la_sauvegarde = app.clone();
                 tauri::async_runtime::spawn(async move { boucle_quotidienne(pour_la_sauvegarde).await });
+                let pour_l_ip = app.clone();
+                tauri::async_runtime::spawn(async move { boucle_ip(pour_l_ip).await });
             }
             Ok(())
         })

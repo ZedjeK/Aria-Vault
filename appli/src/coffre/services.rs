@@ -175,6 +175,8 @@ pub enum Interrupteur {
     Veille,
     /// La sauvegarde quotidienne du coffre.
     SauvegardeAuto,
+    /// La publication de l'adresse IP de ce PC chez le fournisseur DNS.
+    IpAuto,
 }
 
 /// Règle un interrupteur.
@@ -193,6 +195,7 @@ pub fn regler_un_interrupteur(
         Interrupteur::Invitations => parametres.invitations = actif,
         Interrupteur::Veille => parametres.empecher_veille = actif,
         Interrupteur::SauvegardeAuto => parametres.sauvegarde_auto = actif,
+        Interrupteur::IpAuto => parametres.ip_auto = actif,
     }
     enregistrer(dossier, &mut reglages, &parametres)?;
     Ok(parametres)
@@ -256,6 +259,10 @@ pub fn regler_un_interrupteur_du_coffre(
             } else {
                 "permise"
             },
+        ),
+        Interrupteur::IpAuto => (
+            "publication de l'IP",
+            if actif { "activée" } else { "désactivée" },
         ),
         Interrupteur::SauvegardeAuto => (
             "sauvegarde quotidienne",
