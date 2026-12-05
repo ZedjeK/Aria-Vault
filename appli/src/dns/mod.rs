@@ -11,10 +11,14 @@
 //! Les identifiants viennent de `secrets\dns-identifiants` : un objet JSON de texte dont les clés dépendent du
 //! fournisseur (voir [`Fournisseur::champs`]).
 
-// Branchés par la PR du certificat (flux ACME) : d'ici là, seuls les tests s'en servent.
+// Pas encore lus : les noms, exemples et domaines imposés des fournisseurs, et la normalisation du domaine. La page des
+// réglages (PR suivante) les montre et les applique à ce que l'utilisateur saisit.
 #![cfg_attr(
     not(test),
-    expect(dead_code, reason = "branchés par la PR du certificat, avec le flux ACME")
+    expect(
+        dead_code,
+        reason = "lus par la page des réglages, PR suivante : noms des fournisseurs, normalisation du domaine"
+    )
 )]
 
 mod cloudflare;

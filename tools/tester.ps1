@@ -119,6 +119,10 @@ try {
         Write-Warning 'cargo-deny est introuvable : contrôle des dépendances sauté. Installe-le : cargo install cargo-deny --version 0.20.2 --locked'
     }
     Controler 'Mise en forme du Rust (rustfmt)' { cargo fmt --all --check }
+    # Un vrai build, sans les tests : clippy et cargo test compilent aussi les dépendances de développement, dont les
+    # fonctions s'ajoutent à celles du code livré. Une fonction manquante (tokio::select! sans la fonction "macros") ne se
+    # voit alors qu'ici.
+    Controler 'Compilation du Rust sans les tests (cargo check)' { cargo check --workspace --locked }
     Controler 'Contrôles du Rust (clippy)' { cargo clippy --workspace --all-targets --all-features --locked -- -D warnings }
     Controler 'Tests du Rust' { cargo test --workspace --all-features --locked }
 }

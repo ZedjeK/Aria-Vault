@@ -130,15 +130,6 @@ fn analyser(chaine: &str, cle: &str) -> Result<(i64, i64), ErreurCertificat> {
     Ok(dates)
 }
 
-/// Faut-il obtenir un nouveau certificat ? Oui s'il n'y en a pas, s'il est pour un autre domaine, s'il n'est pas
-/// encore valable, ou s'il finit dans moins de 30 jours. `maintenant` est en secondes depuis 1970.
-pub fn a_renouveler(stocke: Option<&Stocke>, domaine: &str, maintenant: i64) -> bool {
-    match stocke {
-        None => true,
-        Some(s) => s.domaine != domaine || maintenant < s.debut || s.fin - maintenant <= AVANT_FIN,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -331,42 +322,5 @@ mod tests {
             "l'autre serveur n'a pas de compte"
         );
         assert!(stockage.enregistrer_compte("../hors", "x").is_err(), "nom refusé");
-    }
-
-    #[test]
-    fn le_renouvellement_se_decide_a_trente_jours_de_la_fin() {
-        let (_temp, dossier) = dossier();
-        let coffre = Coffre::du_dossier(&dossier, &NORMALE);
-        let stockage = Stockage::new(&coffre);
-        stockage
-            .enregistrer("vault.exemple.fr", &certificat(2026, 2030))
-            .unwrap();
-        let s = stockage.lire().unwrap();
-        let (debut, fin) = (s.debut, s.fin);
-        assert!(
-            !a_renouveler(Some(&s), "vault.exemple.fr", debut + 86_400),
-            "au début de validité"
-        );
-        assert!(
-            !a_renouveler(Some(&s), "vault.exemple.fr", fin - AVANT_FIN - 1),
-            "un peu plus de 30 jours avant la fin"
-        );
-        assert!(
-            a_renouveler(Some(&s), "vault.exemple.fr", fin - AVANT_FIN),
-            "à 30 jours exactement"
-        );
-        assert!(a_renouveler(Some(&s), "vault.exemple.fr", fin + 1), "expiré");
-        assert!(
-            a_renouveler(Some(&s), "vault.exemple.fr", debut - 1),
-            "pas encore valable : l'horloge ment ou le certificat est faux"
-        );
-        assert!(
-            a_renouveler(Some(&s), "autre.exemple.fr", debut + 86_400),
-            "autre domaine"
-        );
-        assert!(
-            a_renouveler(None, "vault.exemple.fr", debut + 86_400),
-            "rien de rangé"
-        );
     }
 }

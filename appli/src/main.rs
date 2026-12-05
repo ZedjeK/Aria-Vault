@@ -47,11 +47,28 @@ fn main() {
     {
         std::process::exit(code);
     }
+    // Les arguments en texte, pour le greffon du coffre (`--sans-coffre`) ; un argument qui n'est pas de l'Unicode ne
+    // peut être aucun des nôtres.
+    let arguments_texte: Vec<String> = arguments
+        .iter()
+        .filter_map(|a| a.to_str().map(str::to_owned))
+        .collect();
     fenetre::lancer(
         IDENTITE,
         Appli::new(
             tauri::generate_context!(),
-            tauri::generate_handler![commandes::mesurer_disque, commandes::essayer_tache_longue],
-        ),
+            tauri::generate_handler![
+                commandes::mesurer_disque,
+                commandes::essayer_tache_longue,
+                coffre::commandes::etat_du_coffre,
+                coffre::commandes::fermer_l_ancienne_version,
+                coffre::commandes::reprendre_les_donnees,
+                coffre::commandes::demarrer_le_coffre,
+                coffre::commandes::arreter_le_coffre,
+                coffre::commandes::obtenir_le_certificat,
+            ],
+        )
+        // Le service du coffre : son état, son démarrage, sa surveillance, son arrêt (voir `coffre::greffon`).
+        .preparer(move |constructeur| constructeur.plugin(coffre::greffon::greffon(arguments_texte))),
     );
 }

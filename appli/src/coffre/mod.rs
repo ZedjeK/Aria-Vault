@@ -19,15 +19,6 @@
 //!
 //! Aucun message d'état ne contient de secret : les erreurs des pièces sont déjà celles qu'on peut journaliser.
 
-// Branché par la PR suivante, avec les pièces réelles et les commandes : d'ici là, seuls les tests s'en servent.
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "branché par la PR suivante, avec les pièces réelles et les commandes"
-    )
-)]
-
 use serde::Serialize;
 
 use crate::certificat::Certificat;
@@ -219,6 +210,24 @@ impl<H: Heritage, M: Moteur, C: Certificats, R: Relais> Coffre<H, M, C, R> {
         &self.etat
     }
 
+    /// Relit ce qui attend l'utilisateur (une ancienne version à fermer, des données à reprendre) **sans rien
+    /// démarrer** : au lancement, pour que l'interface le voie tout de suite, et après chaque geste que l'utilisateur
+    /// vient d'accepter.
+    pub fn reevaluer_l_attente(&mut self) {
+        self.etat.attente = if let Some(version) = self.heritage.ancienne_version_lancee() {
+            Some(Attente::AncienneVersion { version })
+        } else if self.heritage.reprise_a_faire() {
+            Some(Attente::Reprise)
+        } else {
+            None
+        };
+    }
+
+    /// Les certificats du service, pour régler ce que l'utilisateur a accepté avant d'en demander un.
+    pub const fn certificats_mut(&mut self) -> &mut C {
+        &mut self.certificats
+    }
+
     /// Démarre le coffre pour ce domaine : le moteur, puis le relais si un certificat valide existe.
     ///
     /// # Errors
@@ -389,6 +398,13 @@ impl<H: Heritage, M: Moteur, C: Certificats, R: Relais> Coffre<H, M, C, R> {
         self.etat.certificat = certificat;
     }
 }
+
+#[cfg(windows)]
+pub mod commandes;
+#[cfg(windows)]
+pub mod greffon;
+#[cfg(windows)]
+pub mod reel;
 
 #[cfg(test)]
 mod tests;

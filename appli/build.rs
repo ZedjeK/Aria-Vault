@@ -10,7 +10,17 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 /// Les commandes de l'appli (main.rs, `generate_handler!`).
-const COMMANDES_APPLI: &[&str] = &["mesurer_disque", "essayer_tache_longue"];
+const COMMANDES_APPLI: &[&str] = &[
+    "mesurer_disque",
+    "essayer_tache_longue",
+    // Le service du coffre (src/coffre/commandes.rs).
+    "etat_du_coffre",
+    "fermer_l_ancienne_version",
+    "reprendre_les_donnees",
+    "demarrer_le_coffre",
+    "arreter_le_coffre",
+    "obtenir_le_certificat",
+];
 
 /// Ce que `tools\vaultwarden.ps1` prépare, et que l'exe embarque.
 const MOTEUR: &str = "vaultwarden.exe.gz";

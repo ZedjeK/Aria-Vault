@@ -6,8 +6,8 @@
 //!   supprimer à la main), jamais tu.
 //! - **Ranger** ([`stockage`]) : la chaîne et la clé privée dans un seul secret DPAPI, `tls-certificat`, écrit d'un
 //!   coup : une coupure en plein enregistrement ne laisse jamais une chaîne qui ne va pas avec sa clé.
-//! - **Renouveler** ([`stockage::a_renouveler`]) : à 30 jours de la fin, ou si le domaine a changé, ou si rien ne se
-//!   lit.
+//! - **Renouveler** : à 30 jours de la fin, ou si le domaine a changé, ou si rien ne se lit. La règle est celle du
+//!   service du coffre (`coffre::InfoCertificat`), qui renouvelle ; `stockage::AVANT_FIN` en donne la durée.
 //! - **Une tentative par appel.** Let's Encrypt limite les validations ratées (5 par heure et par nom) : refaire en
 //!   boucle une émission qui échoue la ferait refuser pour une heure. C'est à l'appelant de réessayer plus tard.
 //!
@@ -17,16 +17,7 @@
 //! Le client ACME est `instant-acme` avec `ring` (module `acme`) ; il n'est essayé qu'avec un domaine et un
 //! fournisseur réels, sur l'environnement de test de Let's Encrypt.
 
-// Branchés par le relais TLS et le service du certificat : d'ici là, seuls les tests s'en servent.
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "branchés par le relais TLS, avec le service du certificat"
-    )
-)]
-
-mod acme;
+pub mod acme;
 pub mod der;
 pub mod stockage;
 

@@ -149,10 +149,6 @@ impl Service {
     }
 
     /// Vrai si Vaultwarden tourne.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "lu par la PR des pages, qui montre l'état du coffre")
-    )]
     pub fn est_actif(&self) -> bool {
         let mut enfant = self
             .enfant

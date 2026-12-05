@@ -4,6 +4,12 @@
   "windows": ["principale"],
   "permissions": [
     "allow-mesurer-disque",
-    "allow-essayer-tache-longue"
+    "allow-essayer-tache-longue",
+    "allow-etat-du-coffre",
+    "allow-fermer-l-ancienne-version",
+    "allow-reprendre-les-donnees",
+    "allow-demarrer-le-coffre",
+    "allow-arreter-le-coffre",
+    "allow-obtenir-le-certificat"
   ]
 }
