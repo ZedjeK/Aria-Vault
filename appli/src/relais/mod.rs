@@ -40,6 +40,7 @@ use tokio::task::JoinSet;
 use tokio_rustls::TlsAcceptor;
 
 use crate::certificat::Certificat;
+use crate::occupant::{occupant_du_port, par_qui};
 use proxy::Contexte;
 use tls::Resolveur;
 
@@ -52,8 +53,9 @@ pub const CONNEXIONS_MAX: usize = 256;
 /// Pourquoi le relais ne démarre pas, ou ne prend pas ce certificat.
 #[derive(Debug, thiserror::Error)]
 pub enum ErreurRelais {
-    #[error("le port {port} est déjà pris par un autre programme")]
-    PortOccupe { port: u16 },
+    /// `par` finit la phrase : « par caddy (PID 1234) », ou « par un autre programme » quand Windows ne dit pas lequel.
+    #[error("le port {port} est déjà utilisé {par}")]
+    PortOccupe { port: u16, par: String },
     #[error("le relais n'a pas pu écouter sur {adresse} : {source}")]
     Ecoute {
         adresse: SocketAddr,
@@ -131,18 +133,28 @@ impl Relais {
     ) -> Result<Self, ErreurRelais> {
         let resolveur = Arc::new(Resolveur::new(certificat)?);
         let acceptation = TlsAcceptor::from(tls::configuration(Arc::clone(&resolveur))?);
-        let ecouteur = TcpListener::bind(configuration.ecoute).await.map_err(|source| {
-            if source.kind() == io::ErrorKind::AddrInUse {
-                ErreurRelais::PortOccupe {
-                    port: configuration.ecoute.port(),
-                }
-            } else {
-                ErreurRelais::Ecoute {
+        let ecouteur = match TcpListener::bind(configuration.ecoute).await {
+            Ok(ecouteur) => ecouteur,
+            Err(source) if source.kind() == io::ErrorKind::AddrInUse => {
+                let port = configuration.ecoute.port();
+                // Windows nomme le programme (une seconde ou deux) : seulement quand le port est pris, et hors du fil
+                // des tâches asynchrones.
+                let occupant = tokio::task::spawn_blocking(move || occupant_du_port(port))
+                    .await
+                    .ok()
+                    .flatten();
+                return Err(ErreurRelais::PortOccupe {
+                    port,
+                    par: par_qui(occupant.as_deref(), "par un autre programme"),
+                });
+            }
+            Err(source) => {
+                return Err(ErreurRelais::Ecoute {
                     adresse: configuration.ecoute,
                     source,
-                }
+                });
             }
-        })?;
+        };
         let adresse = ecouteur.local_addr().map_err(|source| ErreurRelais::Ecoute {
             adresse: configuration.ecoute,
             source,

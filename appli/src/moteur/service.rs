@@ -216,7 +216,7 @@ mod tests {
             },
             &mut |ligne| compte.push(ligne.to_owned()),
         );
-        assert!(matches!(resultat, Err(Erreur::PortOccupe(p)) if p == port));
+        assert!(matches!(resultat, Err(Erreur::PortOccupe { port: p, .. }) if p == port));
         assert!(compte.is_empty());
         assert!(!moteur.exists(), "rien n'est sorti");
         assert!(!donnees.exists(), "aucun dossier de coffre n'est créé");
