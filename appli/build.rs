@@ -42,6 +42,9 @@ const COMMANDES_APPLI: &[&str] = &[
     "sauvegarder_maintenant",
     "restaurer_une_sauvegarde",
     "importer_un_ancien_coffre",
+    // L'export et l'import des réglages (src/coffre/export.rs).
+    "exporter_les_reglages",
+    "importer_les_reglages",
 ];
 
 /// Ce que `tools\vaultwarden.ps1` prépare, et que l'exe embarque.

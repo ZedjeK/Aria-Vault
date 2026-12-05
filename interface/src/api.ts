@@ -263,3 +263,24 @@ export const restaurerUneSauvegarde = (nom: string, phrase: string): Promise<Iss
 /** Remplace le coffre par un autre dossier `data` ; rend le dossier où l'ancien coffre est mis de côté. */
 export const importerUnAncienCoffre = (chemin: string): Promise<string | null> =>
   invoke<string | null>('importer_un_ancien_coffre', { chemin });
+
+// ---------------------------------------------------------------------------------------------------------------
+// L'export et l'import des réglages (appli\src\coffre\export.rs) : un fichier `.ariavault`, entièrement chiffré par
+// une phrase de passe. La phrase n'est jamais gardée.
+// ---------------------------------------------------------------------------------------------------------------
+/** Ce que l'import a repris. */
+export interface ResultatDImport {
+  domaine: string;
+  /** Le fichier portait la synchronisation instantanée. */
+  push: boolean;
+  /** Le fichier portait le serveur d'e-mails. */
+  smtp: boolean;
+}
+
+/** Écrit les réglages dans un nouveau fichier chiffré par la phrase ; rend son chemin. Un fichier existant n'est jamais écrasé. */
+export const exporterLesReglages = (chemin: string, phrase: string): Promise<string> =>
+  invoke<string>('exporter_les_reglages', { chemin, phrase });
+
+/** Importe un fichier de réglages. Rien n'est modifié si le fichier ou la phrase sont refusés. */
+export const importerLesReglages = (chemin: string, phrase: string): Promise<ResultatDImport> =>
+  invoke<ResultatDImport>('importer_les_reglages', { chemin, phrase });

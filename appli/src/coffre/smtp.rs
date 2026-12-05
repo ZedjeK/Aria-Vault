@@ -72,15 +72,32 @@ fn hote_plausible(hote: &str) -> bool {
         && noms.split('.').all(nom_ok)
 }
 
-/// Enregistre le serveur d'e-mails, avec son mot de passe chiffré. Rien n'est écrit si un champ est refusé.
+/// Ce qui arrive au mot de passe rangé quand on enregistre le serveur d'e-mails.
+pub(super) enum MotDePasse {
+    /// Aucun : pas d'identifiant, donc pas de mot de passe (le rangé est effacé).
+    Aucun,
+    /// On garde celui qui est rangé.
+    Garder,
+    /// Un neuf, à ranger chiffré.
+    Nouveau(String),
+}
+
+/// Le serveur d'e-mails tel qu'il sera rangé, une fois validé.
+pub(super) struct SmtpValide {
+    pub parametres: ParametresSmtp,
+    pub mot_de_passe: MotDePasse,
+}
+
+/// Valide une saisie du serveur d'e-mails, sans rien écrire. `existant` : le serveur déjà réglé, et `secret_range` : son
+/// mot de passe est rangé et se relit ; ensemble, ils disent si un mot de passe vide peut garder le rangé.
 ///
 /// # Errors
-/// Un message par champ refusé : hôte, sécurité, port, expéditeur, mot de passe (sans le citer), ou `general`.
-pub fn ranger_le_smtp(
-    dossier: &Dossier,
-    protection: &impl Protection,
+/// Un message par champ refusé : hôte, sécurité, port, expéditeur, mot de passe (sans le citer).
+pub(super) fn valider_le_smtp(
     saisie: &SaisieDuSmtp,
-) -> Result<Parametres, ErreursDeSaisie> {
+    existant: Option<&ParametresSmtp>,
+    secret_range: bool,
+) -> Result<SmtpValide, ErreursDeSaisie> {
     let mut erreurs = ErreursDeSaisie::new();
     let hote = saisie.hote.trim().to_lowercase();
     if !hote_plausible(&hote) {
@@ -112,10 +129,6 @@ pub fn ranger_le_smtp(
             "adresse d'expédition invalide (exemple : moi@gmail.com)".to_owned(),
         );
     }
-
-    let coffre = Coffre::du_dossier(dossier, protection);
-    let mut reglages = Reglages::charger(dossier);
-    let mut parametres: Parametres = reglages.de_l_appli();
     let utilisateur = saisie.utilisateur.trim();
     let mot_de_passe: String = if hote == HOTE_DE_GMAIL {
         saisie
@@ -126,32 +139,28 @@ pub fn ranger_le_smtp(
     } else {
         saisie.mot_de_passe.clone()
     };
-    // `None` : ranger aucun mot de passe ; `Some(None)` : garder celui qui est rangé ; `Some(Some)` : en ranger un neuf.
-    let mot_de_passe_a_ranger: Option<Option<&str>> = if utilisateur.is_empty() {
+    let mot_de_passe_a_ranger = if utilisateur.is_empty() {
         // Un envoi sans identification (relais local) n'a pas de mot de passe.
-        None
+        MotDePasse::Aucun
     } else if securite == Some(Securite::Aucune) {
         erreurs.insert(
             "securite".to_owned(),
             "sans chiffrement, le mot de passe circulerait en clair : choisis STARTTLS ou TLS".to_owned(),
         );
-        None
+        MotDePasse::Aucun
     } else if mot_de_passe.is_empty() {
-        let meme_serveur = parametres
-            .smtp
-            .as_ref()
-            .is_some_and(|s| s.hote == hote && s.utilisateur == utilisateur);
-        if meme_serveur && coffre.lire(SECRET_SMTP).ok().flatten().is_some() {
-            Some(None)
+        let meme_serveur = existant.is_some_and(|s| s.hote == hote && s.utilisateur == utilisateur);
+        if meme_serveur && secret_range {
+            MotDePasse::Garder
         } else {
             erreurs.insert(
                 "motDePasse".to_owned(),
                 "le mot de passe est obligatoire avec un identifiant".to_owned(),
             );
-            None
+            MotDePasse::Aucun
         }
     } else {
-        Some(Some(mot_de_passe.as_str()))
+        MotDePasse::Nouveau(mot_de_passe)
     };
     if !erreurs.is_empty() {
         return Err(erreurs);
@@ -160,22 +169,53 @@ pub fn ranger_le_smtp(
     let (Some(_), Some(port)) = (securite, port) else {
         return Err(generale("saisie incomplète"));
     };
-    match mot_de_passe_a_ranger {
-        Some(Some(neuf)) => coffre
+    Ok(SmtpValide {
+        parametres: ParametresSmtp {
+            hote,
+            port,
+            securite: securite_saisie.to_owned(),
+            utilisateur: utilisateur.to_owned(),
+            de: de.to_owned(),
+        },
+        mot_de_passe: mot_de_passe_a_ranger,
+    })
+}
+
+/// Range (ou garde, ou efface) le mot de passe du serveur d'e-mails.
+///
+/// # Errors
+/// Le secret ne s'écrit pas, ou ne s'efface pas.
+pub(super) fn ranger_le_mot_de_passe(
+    coffre: &Coffre<'_, impl Protection>,
+    mot_de_passe: &MotDePasse,
+) -> Result<(), ErreursDeSaisie> {
+    match mot_de_passe {
+        MotDePasse::Nouveau(neuf) => coffre
             .enregistrer(SECRET_SMTP, neuf)
-            .map_err(|e| generale(format!("le mot de passe n'a pas pu être rangé : {e}")))?,
-        Some(None) => {}
-        None => coffre
+            .map_err(|e| generale(format!("le mot de passe n'a pas pu être rangé : {e}"))),
+        MotDePasse::Garder => Ok(()),
+        MotDePasse::Aucun => coffre
             .supprimer(SECRET_SMTP)
-            .map_err(|e| generale(format!("l'ancien mot de passe n'a pas pu être effacé : {e}")))?,
+            .map_err(|e| generale(format!("l'ancien mot de passe n'a pas pu être effacé : {e}"))),
     }
-    parametres.smtp = Some(ParametresSmtp {
-        hote,
-        port,
-        securite: securite_saisie.to_owned(),
-        utilisateur: utilisateur.to_owned(),
-        de: de.to_owned(),
-    });
+}
+
+/// Enregistre le serveur d'e-mails, avec son mot de passe chiffré. Rien n'est écrit si un champ est refusé.
+///
+/// # Errors
+/// Un message par champ refusé : hôte, sécurité, port, expéditeur, mot de passe (sans le citer), ou `general`.
+pub fn ranger_le_smtp(
+    dossier: &Dossier,
+    protection: &impl Protection,
+    saisie: &SaisieDuSmtp,
+) -> Result<Parametres, ErreursDeSaisie> {
+    let coffre = Coffre::du_dossier(dossier, protection);
+    let mut reglages = Reglages::charger(dossier);
+    let mut parametres: Parametres = reglages.de_l_appli();
+    let secret_range = coffre.lire(SECRET_SMTP).ok().flatten().is_some();
+    let valide = valider_le_smtp(saisie, parametres.smtp.as_ref(), secret_range)?;
+    ranger_le_mot_de_passe(&coffre, &valide.mot_de_passe)?;
+    parametres.smtp = Some(valide.parametres);
     reglages.regler_l_appli(&parametres).map_err(generale)?;
     reglages
         .enregistrer(dossier)

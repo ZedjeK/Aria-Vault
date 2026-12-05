@@ -304,3 +304,133 @@ fn ce_qu_on_ecrit_pour_de_vrai_a_les_parametres_de_production() {
         b"bonjour aria"
     );
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Les réglages exportés : un contenu scellé en un seul bloc
+// ---------------------------------------------------------------------------------------------------------------
+
+const MAGIE_REGLAGES_ESSAI: &[u8; 8] = MAGIE_REGLAGES;
+
+fn scelle(clair: &[u8]) -> Vec<u8> {
+    sceller_avec(PHRASE, MAGIE_REGLAGES_ESSAI, clair, LOG_N_ESSAI).unwrap()
+}
+
+#[test]
+fn un_contenu_scelle_revient_tel_quel_quelle_que_soit_sa_taille() {
+    for n in [0, 1, 100, TAILLE_BLOC, 3 * TAILLE_BLOC + 7] {
+        let origine = clair(n);
+        let donnees = scelle(&origine);
+        assert_eq!(
+            donnees.len(),
+            TAILLE_ENTETE_SCELLE + n + TAILLE_ETIQUETTE,
+            "{n} octets"
+        );
+        assert_eq!(
+            ouvrir(PHRASE, MAGIE_REGLAGES_ESSAI, &donnees).unwrap(),
+            origine,
+            "{n} octets"
+        );
+    }
+}
+
+#[test]
+fn un_contenu_scelle_ne_montre_rien_et_ne_se_repete_pas() {
+    let a = scelle(b"le domaine est vault.exemple.fr");
+    let b = scelle(b"le domaine est vault.exemple.fr");
+    assert!(!String::from_utf8_lossy(&a).contains("vault.exemple.fr"));
+    assert_ne!(a[11..], b[11..], "sel et nonce tirés au hasard");
+    assert_eq!(&a[..8], MAGIE_REGLAGES_ESSAI);
+}
+
+#[test]
+fn un_contenu_scelle_demande_la_bonne_phrase() {
+    let donnees = scelle(b"secret");
+    assert!(matches!(
+        ouvrir("une autre phrase de passe", MAGIE_REGLAGES_ESSAI, &donnees),
+        Err(ErreurChiffre::Phrase)
+    ));
+    assert!(matches!(
+        ouvrir("", MAGIE_REGLAGES_ESSAI, &donnees),
+        Err(ErreurChiffre::PhraseAbsente)
+    ));
+    assert!(matches!(
+        sceller_avec("court", MAGIE_REGLAGES_ESSAI, b"x", LOG_N_ESSAI),
+        Err(ErreurChiffre::PhraseTropCourte)
+    ));
+}
+
+#[test]
+fn un_contenu_scelle_d_un_autre_format_est_refuse() {
+    let donnees = scelle(b"secret");
+    assert!(
+        matches!(ouvrir(PHRASE, MAGIE, &donnees), Err(ErreurChiffre::Format)),
+        "magie d'une sauvegarde"
+    );
+    assert!(matches!(
+        ouvrir(PHRASE, MAGIE_REGLAGES_ESSAI, b""),
+        Err(ErreurChiffre::Format)
+    ));
+    assert!(matches!(
+        ouvrir(PHRASE, MAGIE_REGLAGES_ESSAI, &donnees[..TAILLE_ENTETE_SCELLE]),
+        Err(ErreurChiffre::Format)
+    ));
+    assert!(matches!(
+        ouvrir(
+            PHRASE,
+            MAGIE_REGLAGES_ESSAI,
+            b"du texte quelconque, assez long pour avoir un en-tete complet"
+        ),
+        Err(ErreurChiffre::Format)
+    ));
+}
+
+#[test]
+fn un_octet_change_ou_un_contenu_coupe_n_est_jamais_accepte() {
+    let donnees = scelle(b"un contenu a proteger");
+    for place in 0..donnees.len() {
+        let mut abime = donnees.clone();
+        abime[place] ^= 0x01;
+        // Un octet de l'en-tête qui change les paramètres peut aussi les rendre invalides : refusé dans tous les cas.
+        assert!(
+            ouvrir(PHRASE, MAGIE_REGLAGES_ESSAI, &abime).is_err(),
+            "octet {place} changé : accepté"
+        );
+    }
+    for coupe in 0..donnees.len() {
+        assert!(
+            ouvrir(PHRASE, MAGIE_REGLAGES_ESSAI, &donnees[..coupe]).is_err(),
+            "coupé à {coupe} : accepté"
+        );
+    }
+    let mut rallonge = donnees.clone();
+    rallonge.push(0);
+    assert!(
+        ouvrir(PHRASE, MAGIE_REGLAGES_ESSAI, &rallonge).is_err(),
+        "octet ajouté : accepté"
+    );
+}
+
+/// Un contenu scellé par une implémentation indépendante (Python, d'après le source du paquet Go de la 0.8.0), avec
+/// les paramètres de production, un sel `00 01 … 0f` et un nonce `64 65 … 6f`.
+const REGLAGES_DE_REFERENCE: &str = "41524941564c5432110801000102030405060708090a0b0c0d0e0f6465666768696a6b6c6d6e6fc4835caebb2bd6805ac7c379d14468bdd652cfc90ce8b5f26d848480da6add1d3edeffdb2041e780155b6f9f8c67";
+
+#[test]
+fn des_reglages_scelles_par_une_autre_implementation_se_relisent() {
+    let donnees = depuis_l_hexa(REGLAGES_DE_REFERENCE);
+    let clair = ouvrir("phrase de passe 123", MAGIE_REGLAGES_ESSAI, &donnees).unwrap();
+    assert_eq!(clair, br#"{"domaine":"vault.exemple.fr"}"#);
+    assert!(matches!(
+        ouvrir("phrase de passe 124", MAGIE_REGLAGES_ESSAI, &donnees),
+        Err(ErreurChiffre::Phrase)
+    ));
+}
+
+#[test]
+fn ce_qu_on_scelle_pour_de_vrai_a_les_parametres_de_production() {
+    let donnees = sceller("phrase de passe 123", MAGIE_REGLAGES_ESSAI, b"x").unwrap();
+    assert_eq!(&donnees[8..11], &[17, 8, 1]);
+    assert_eq!(
+        ouvrir("phrase de passe 123", MAGIE_REGLAGES_ESSAI, &donnees).unwrap(),
+        b"x"
+    );
+}
