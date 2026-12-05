@@ -188,6 +188,11 @@ impl Ovh {
 }
 
 /// `$1$` et le SHA-1 de `secret+consommateur+méthode+adresse+corps+horodatage`.
+///
+/// Le SHA-1 est **imposé par l'API d'OVHcloud** : c'est le format de signature de ses requêtes (`X-Ovh-Signature`),
+/// pas un choix d'algorithme ni un stockage de mot de passe. L'alerte de CodeQL sur cette ligne a été fermée
+/// (« won't fix ») pour cette raison, par l'auteur du dépôt, le 2026-12-05. Si OVHcloud propose une autre signature,
+/// c'est ici qu'il faut la prendre.
 fn signer(
     secret: &str,
     consommateur: &str,
