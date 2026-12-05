@@ -4,6 +4,7 @@
 //!
 //! La réponse est `OK` (puis l'adresse IP et `UPDATED` ou `NOCHANGE` avec `verbose=true`) ou `KO`.
 
+use std::net::Ipv4Addr;
 use std::sync::Arc;
 
 use super::http::{Http, Methode, Requete};
@@ -89,6 +90,19 @@ impl Dns for DuckDns {
 
     fn retirer_txt(&self, pose: &Pose) -> Result<(), ErreurDns> {
         self.mettre_a_jour(&pose.zone, "clear=true")
+    }
+
+    /// DuckDNS ne lit pas sans modifier : l'adresse publiée se lit par une requête DNS publique.
+    fn lire_a(&self, _domaine: &str) -> Result<Option<Ipv4Addr>, ErreurDns> {
+        Ok(None)
+    }
+
+    fn publier_a(&self, domaine: &str, ip: Ipv4Addr) -> Result<(), ErreurDns> {
+        self.mettre_a_jour(sous_domaine(domaine)?, &format!("ip={ip}"))
+    }
+
+    fn lecture_par_dns_public(&self) -> bool {
+        true
     }
 }
 
@@ -205,5 +219,75 @@ mod tests {
         assert!(matches!(erreur, ErreurDns::ZoneIntrouvable { .. }));
         assert!(faux.requetes().is_empty());
         assert!(client(&faux).poser_txt(".duckdns.org", "v").is_err());
+    }
+}
+
+#[cfg(test)]
+mod tests_adresse {
+    use super::super::http::faux::{Faux, ok, statut};
+    use super::super::{Fournisseur, valider};
+    use super::*;
+    use std::collections::BTreeMap;
+
+    const JETON: &str = "0123abcd-4567-89ab-cdef-0123456789ab";
+
+    fn client(faux: &Arc<Faux>) -> DuckDns {
+        let saisie = BTreeMap::from([("jeton".to_owned(), JETON.to_owned())]);
+        DuckDns::new(faux.clone(), &valider(Fournisseur::DuckDns, &saisie).unwrap())
+    }
+
+    #[test]
+    fn publier_envoie_l_adresse_au_sous_domaine() {
+        let faux = Arc::new(Faux::new(vec![ok("OK\n192.168.1.77\n\nUPDATED")]));
+        client(&faux)
+            .publier_a("exemple.duckdns.org", Ipv4Addr::new(192, 168, 1, 77))
+            .unwrap();
+        let r = faux.requetes();
+        assert_eq!(r.len(), 1);
+        assert_eq!(
+            r[0].url,
+            format!(
+                "https://www.duckdns.org/update?domains=exemple&token={JETON}&ip=192.168.1.77&verbose=true"
+            )
+        );
+        assert_eq!(r[0].methode, Methode::Get);
+    }
+
+    #[test]
+    fn un_ko_est_dit_sans_le_jeton() {
+        let faux = Arc::new(Faux::new(vec![ok("KO")]));
+        let erreur = client(&faux)
+            .publier_a("exemple.duckdns.org", Ipv4Addr::new(192, 168, 1, 77))
+            .unwrap_err();
+        assert!(matches!(erreur, ErreurDns::Refus { .. }), "{erreur}");
+        assert!(!format!("{erreur} {erreur:?}").contains(JETON));
+        let faux = Arc::new(Faux::new(vec![statut(500, "")]));
+        assert!(
+            client(&faux)
+                .publier_a("exemple.duckdns.org", Ipv4Addr::new(10, 0, 0, 1))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn un_domaine_qui_n_est_pas_a_duckdns_est_refuse_sans_requete() {
+        let faux = Arc::new(Faux::new(vec![]));
+        let erreur = client(&faux)
+            .publier_a("vault.exemple.fr", Ipv4Addr::new(10, 0, 0, 1))
+            .unwrap_err();
+        assert!(matches!(erreur, ErreurDns::ZoneIntrouvable { .. }), "{erreur}");
+        assert!(faux.requetes().is_empty());
+    }
+
+    #[test]
+    fn duckdns_se_lit_par_une_requete_dns_publique_pas_par_son_api() {
+        let faux = Arc::new(Faux::new(vec![]));
+        let c = client(&faux);
+        assert!(c.lecture_par_dns_public());
+        assert_eq!(c.lire_a("exemple.duckdns.org").unwrap(), None);
+        assert!(
+            faux.requetes().is_empty(),
+            "aucune requête : lire modifierait l'enregistrement"
+        );
     }
 }

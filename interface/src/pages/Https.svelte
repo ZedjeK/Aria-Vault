@@ -18,6 +18,7 @@
   } from '../api';
   import { dateDuCertificat, erreursDeSaisie, etatDuCertificat } from '../lib/coffre';
   import { TUTORIELS } from '../lib/tutoriels';
+  import AdresseIp from './AdresseIp.svelte';
 
   interface Props {
     reglages: ReglagesDuCoffre | null;
@@ -230,6 +231,8 @@
     {#if tutoriel.note}<p class="discret">{tutoriel.note}</p>{/if}
   </Panneau>
 {/if}
+
+<AdresseIp {reglages} {maintenant} {signaler} {rafraichir} />
 
 <Panneau titre="Certificat" accentue>
   {#if etat === null}

@@ -6,6 +6,7 @@
 <script lang="ts">
   import { ASavoir, Bouton, Dialogue, Panneau, messageErreur, type Identite } from 'aria-interface';
   import {
+    lireLIp,
     arreterLeCoffre,
     demarrerLeCoffre,
     fermerLAncienneVersion,
@@ -13,7 +14,9 @@
     type BilanDeReprise,
     type EtatCoffre,
     type Parametres,
+    type VueDeLIp,
   } from '../api';
+  import { adresseDeCePc, etatDeLaPublication } from '../lib/ip';
   import { texteDeLaDerniereDesReglages } from '../lib/sauvegardes';
   import {
     actionPrincipale,
@@ -42,6 +45,19 @@
   let dialogue = $state<'fermer' | 'reprendre' | null>(null);
   let enCours = $state(false);
   let bilan = $state<BilanDeReprise | null>(null);
+  /** L'adresse IP de ce PC et celle que le domaine publie ; relue chaque minute. */
+  let ip = $state<VueDeLIp | null>(null);
+
+  $effect(() => {
+    void maintenant;
+    lireLIp().then(
+      (vue) => (ip = vue),
+      // L'adresse est une indication de l'accueil : si elle ne se lit pas, la tuile reste à « Lecture… ».
+      () => undefined,
+    );
+  });
+
+  const etatDeLIp = $derived(etatDeLaPublication(ip, maintenant * 1000));
 
   const noeuds = $derived(noeudsDuFlux(etat, maintenant));
   const liens = $derived(liensActifs(etat));
@@ -136,14 +152,22 @@
   </div>
 </Panneau>
 
-<Panneau titre="Sauvegarde">
-  <p class="gros">{texteDeLaDerniereDesReglages(parametres, maintenant * 1000)}</p>
-  {#if parametres && parametres.dossierSauvegarde !== ''}
-    <p class="discret">Dans <span class="code">{parametres.dossierSauvegarde}</span>{parametres.sauvegardeAuto ? ', une fois par jour.' : ' ; la sauvegarde quotidienne est désactivée.'}</p>
-  {:else if parametres}
-    <p class="discret">Tant qu’aucun dossier n’est choisi, aucune sauvegarde n’est faite : choisis-le dans la page Sauvegardes.</p>
-  {/if}
-</Panneau>
+<div class="tuiles">
+  <Panneau titre="Adresse IP">
+    <p class="gros">{adresseDeCePc(ip)}</p>
+    <!-- `discret` impose sa couleur plus fort que `attention` : l'une ou l'autre, jamais les deux. -->
+    <p class={etatDeLIp.ton === 'attention' ? 'attention' : 'discret'}>{etatDeLIp.texte}</p>
+  </Panneau>
+
+  <Panneau titre="Sauvegarde">
+    <p class="gros">{texteDeLaDerniereDesReglages(parametres, maintenant * 1000)}</p>
+    {#if parametres && parametres.dossierSauvegarde !== ''}
+      <p class="discret">Dans <span class="code">{parametres.dossierSauvegarde}</span>{parametres.sauvegardeAuto ? ', une fois par jour.' : ' ; la sauvegarde quotidienne est désactivée.'}</p>
+    {:else if parametres}
+      <p class="discret">Tant qu’aucun dossier n’est choisi, aucune sauvegarde n’est faite : choisis-le dans la page Sauvegardes.</p>
+    {/if}
+  </Panneau>
+</div>
 
 {#if bilan}
   <Panneau titre="Reprise des données">
@@ -202,6 +226,16 @@
   ul {
     margin: 4px 0 10px;
     padding-left: 20px;
+  }
+
+  .tuiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 0 18px;
+  }
+
+  .attention {
+    color: var(--orange);
   }
 
   .gros {

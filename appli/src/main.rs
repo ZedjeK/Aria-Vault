@@ -12,6 +12,7 @@ mod courriel;
 mod disque;
 mod dns;
 mod eveil;
+mod ipdyn;
 mod moteur;
 mod parametres;
 mod relais;
@@ -89,6 +90,8 @@ fn main() {
                 coffre::sauvegardes::importer_un_ancien_coffre,
                 coffre::export::exporter_les_reglages,
                 coffre::export::importer_les_reglages,
+                coffre::ip::lire_l_ip,
+                coffre::ip::verifier_l_ip_maintenant,
             ],
         )
         // Le service du coffre : son état, son démarrage, sa surveillance, son arrêt (voir `coffre::greffon`).

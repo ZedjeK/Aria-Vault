@@ -6,6 +6,7 @@
 //! La zone est celle dont `GET /domain/zone/<nom>` répond, en remontant les étiquettes ; le TXT se crée par `POST`
 //! (son identifiant est gardé) et se retire par `DELETE`. Après chaque changement, `POST …/refresh` applique la zone.
 
+use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -176,6 +177,49 @@ impl Ovh {
         }
     }
 
+    /// L'enregistrement A du domaine dans la zone : son identifiant, et son adresse si elle se lit.
+    fn enregistrement_a(
+        &self,
+        zone: &str,
+        domaine: &str,
+    ) -> Result<Option<(String, Option<Ipv4Addr>)>, ErreurDns> {
+        let sous_domaine = relatif(domaine, zone);
+        let reponse = self.appeler(
+            Methode::Get,
+            &format!(
+                "/domain/zone/{}/record?fieldType=A&subDomain={}",
+                encoder(zone),
+                encoder(&sous_domaine)
+            ),
+            None,
+        )?;
+        if reponse.statut != 200 {
+            return Err(self.refuser(&reponse));
+        }
+        let identifiants: Vec<u64> =
+            serde_json::from_str(&reponse.corps).map_err(|_| ErreurDns::Reponse {
+                fournisseur: FOURNISSEUR,
+                quoi: "liste des enregistrements illisible",
+            })?;
+        let Some(id) = identifiants.first() else {
+            return Ok(None);
+        };
+        let reponse = self.appeler(
+            Methode::Get,
+            &format!("/domain/zone/{}/record/{id}", encoder(zone)),
+            None,
+        )?;
+        if reponse.statut != 200 {
+            return Err(self.refuser(&reponse));
+        }
+        let ip = serde_json::from_str::<Value>(&reponse.corps).ok().and_then(|j| {
+            j.get("target")
+                .and_then(Value::as_str)
+                .and_then(|t| t.parse().ok())
+        });
+        Ok(Some((id.to_string(), ip)))
+    }
+
     fn supprimer(&self, zone: &str, id: &str) -> Result<(), ErreurDns> {
         let chemin = format!("/domain/zone/{}/record/{}", encoder(zone), encoder(id));
         let reponse = self.appeler(Methode::Delete, &chemin, None)?;
@@ -241,6 +285,37 @@ impl Dns for Ovh {
     fn retirer_txt(&self, pose: &Pose) -> Result<(), ErreurDns> {
         self.supprimer(&pose.zone, &pose.id)?;
         self.actualiser(&pose.zone)
+    }
+
+    fn lire_a(&self, domaine: &str) -> Result<Option<Ipv4Addr>, ErreurDns> {
+        let zone = self.zone(domaine)?;
+        Ok(self.enregistrement_a(&zone, domaine)?.and_then(|(_, ip)| ip))
+    }
+
+    fn publier_a(&self, domaine: &str, ip: Ipv4Addr) -> Result<(), ErreurDns> {
+        let zone = self.zone(domaine)?;
+        let reponse = match self.enregistrement_a(&zone, domaine)? {
+            Some((id, _)) => self.appeler(
+                Methode::Put,
+                &format!("/domain/zone/{}/record/{}", encoder(&zone), encoder(&id)),
+                Some(&json!({ "target": ip.to_string(), "ttl": TTL })),
+            )?,
+            None => self.appeler(
+                Methode::Post,
+                &format!("/domain/zone/{}/record", encoder(&zone)),
+                Some(&json!({
+                    "fieldType": "A",
+                    "subDomain": relatif(domaine, &zone),
+                    "target": ip.to_string(),
+                    "ttl": TTL,
+                })),
+            )?,
+        };
+        if !(200..300).contains(&reponse.statut) {
+            return Err(self.refuser(&reponse));
+        }
+        // Sans cela, le changement reste en attente chez OVHcloud.
+        self.actualiser(&zone)
     }
 }
 
@@ -481,5 +556,143 @@ mod tests {
         let faux = Arc::new(Faux::new(vec![Err(ErreurHttp::Delai)]));
         let erreur = client(&faux).poser_txt("exemple.fr", "v").unwrap_err();
         assert_eq!(erreur.to_string(), "OVHcloud : délai dépassé");
+    }
+}
+
+#[cfg(test)]
+mod tests_adresse {
+    use super::super::http::faux::{Faux, ok, statut};
+    use super::super::{Fournisseur, valider};
+    use super::*;
+    use std::collections::BTreeMap;
+
+    const CLE_APP: &str = "cle-application-ovh";
+    const SECRET_APP: &str = "secret-application-ovh";
+    const CLE_CONSO: &str = "cle-consommateur-ovh";
+
+    fn client(faux: &Arc<Faux>) -> Ovh {
+        let saisie = BTreeMap::from([
+            ("endpoint".to_owned(), "ovh-eu".to_owned()),
+            ("applicationKey".to_owned(), CLE_APP.to_owned()),
+            ("applicationSecret".to_owned(), SECRET_APP.to_owned()),
+            ("consumerKey".to_owned(), CLE_CONSO.to_owned()),
+        ]);
+        let ids = valider(Fournisseur::Ovh, &saisie).unwrap();
+        Ovh::avec_horloge(faux.clone(), &ids, Box::new(|| 1_000))
+    }
+
+    /// Les réponses d'OVHcloud pour : l'heure, puis la zone `exemple.fr` (le domaine `vault.exemple.fr` d'abord refusé).
+    fn debut_de_zone() -> Vec<Result<crate::dns::http::Reponse, crate::dns::http::ErreurHttp>> {
+        vec![
+            ok("1060"),        // l'heure d'OVHcloud
+            statut(404, "{}"), // vault.exemple.fr : pas une zone
+            ok("{}"),          // exemple.fr : oui
+        ]
+    }
+
+    #[test]
+    fn l_adresse_publiee_se_lit_dans_la_zone() {
+        let mut reponses = debut_de_zone();
+        reponses.push(ok("[4242]"));
+        reponses.push(ok(
+            r#"{"id":4242,"fieldType":"A","subDomain":"vault","target":"192.168.1.20","ttl":60}"#,
+        ));
+        let faux = Arc::new(Faux::new(reponses));
+        assert_eq!(
+            client(&faux).lire_a("vault.exemple.fr").unwrap(),
+            Some(Ipv4Addr::new(192, 168, 1, 20))
+        );
+        let r = faux.requetes();
+        assert!(
+            r[3].url
+                .ends_with("/domain/zone/exemple.fr/record?fieldType=A&subDomain=vault"),
+            "{}",
+            r[3].url
+        );
+        assert!(
+            r[4].url.ends_with("/domain/zone/exemple.fr/record/4242"),
+            "{}",
+            r[4].url
+        );
+        assert_eq!(r[3].methode, Methode::Get);
+    }
+
+    #[test]
+    fn sans_enregistrement_a_il_n_y_a_pas_d_adresse() {
+        let mut reponses = debut_de_zone();
+        reponses.push(ok("[]"));
+        let faux = Arc::new(Faux::new(reponses));
+        assert_eq!(client(&faux).lire_a("vault.exemple.fr").unwrap(), None);
+        assert_eq!(
+            faux.requetes().len(),
+            4,
+            "pas de lecture d'enregistrement s'il n'y en a pas"
+        );
+    }
+
+    #[test]
+    fn publier_remplace_l_enregistrement_existant_puis_applique_la_zone() {
+        let mut reponses = debut_de_zone();
+        reponses.push(ok("[4242]"));
+        reponses.push(ok(r#"{"id":4242,"target":"192.168.1.20"}"#));
+        reponses.push(ok("null")); // PUT
+        reponses.push(ok("null")); // refresh
+        let faux = Arc::new(Faux::new(reponses));
+        client(&faux)
+            .publier_a("vault.exemple.fr", Ipv4Addr::new(192, 168, 1, 77))
+            .unwrap();
+        let r = faux.requetes();
+        assert_eq!(r[5].methode, Methode::Put);
+        assert!(r[5].url.ends_with("/domain/zone/exemple.fr/record/4242"));
+        let corps: Value = serde_json::from_str(r[5].corps.as_deref().unwrap()).unwrap();
+        assert_eq!(corps, json!({ "target": "192.168.1.77", "ttl": 60 }));
+        assert_eq!(r[6].methode, Methode::Post);
+        assert!(r[6].url.ends_with("/domain/zone/exemple.fr/refresh"));
+    }
+
+    #[test]
+    fn publier_cree_l_enregistrement_et_le_sommet_de_la_zone_a_un_nom_vide() {
+        // Le domaine est la zone : le sous-domaine est vide.
+        let faux = Arc::new(Faux::new(vec![
+            ok("1060"),
+            ok("{}"),          // exemple.fr est la zone
+            ok("[]"),          // pas d'enregistrement A
+            ok(r#"{"id":9}"#), // POST
+            ok("null"),        // refresh
+        ]));
+        client(&faux)
+            .publier_a("exemple.fr", Ipv4Addr::new(10, 0, 0, 5))
+            .unwrap();
+        let r = faux.requetes();
+        assert_eq!(r[3].methode, Methode::Post);
+        assert!(r[3].url.ends_with("/domain/zone/exemple.fr/record"));
+        let corps: Value = serde_json::from_str(r[3].corps.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            corps,
+            json!({ "fieldType": "A", "subDomain": "", "target": "10.0.0.5", "ttl": 60 })
+        );
+    }
+
+    #[test]
+    fn un_refus_est_dit_sans_les_secrets() {
+        let mut reponses = debut_de_zone();
+        reponses.push(ok("[]"));
+        reponses.push(statut(
+            403,
+            &format!(r#"{{"message":"This call has not been granted ({SECRET_APP} {CLE_CONSO})"}}"#),
+        ));
+        let faux = Arc::new(Faux::new(reponses));
+        let erreur = client(&faux)
+            .publier_a("vault.exemple.fr", Ipv4Addr::new(10, 0, 0, 5))
+            .unwrap_err();
+        assert!(matches!(erreur, ErreurDns::Refus { statut: 403, .. }), "{erreur}");
+        let texte = format!("{erreur} {erreur:?}");
+        assert!(!texte.contains(SECRET_APP) && !texte.contains(CLE_CONSO) && !texte.contains(CLE_APP));
+    }
+
+    #[test]
+    fn ovh_se_lit_par_son_api() {
+        let faux = Arc::new(Faux::new(vec![]));
+        assert!(!client(&faux).lecture_par_dns_public());
     }
 }
