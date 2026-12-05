@@ -38,7 +38,13 @@ tauri = { version = "2.12.7", features = ["tray-icon"] }
 thiserror = "2.0.21"
 # Les requêtes aux fournisseurs DNS (src/dns) : le client HTTP du socle, avec SChannel et le proxy de Windows.
 ureq = { version = "3.5.2", default-features = false, features = ["native-tls", "win-system-proxy"] }
-tokio = { version = "1", default-features = false, features = ["rt", "time"] }
+tokio = { version = "1", default-features = false, features = ["io-util", "net", "rt", "sync", "time"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+hyper = { version = "1", default-features = false, features = ["http1", "server", "client"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio", "client-legacy", "http1"] }
+http-body-util = "0.1"
+bytes = "1"
 
 [target.'cfg(windows)'.dependencies]
 # JobObjects, Security, Threading et Foundation : le job qui rattache Vaultwarden à l'exe (src/moteur/processus.rs).

@@ -27,7 +27,7 @@
 )]
 
 mod acme;
-mod der;
+pub mod der;
 pub mod stockage;
 
 use std::fmt;
