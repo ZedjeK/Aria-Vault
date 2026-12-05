@@ -11,8 +11,6 @@ use std::{env, fs};
 
 /// Les commandes de l'appli (main.rs, `generate_handler!`).
 const COMMANDES_APPLI: &[&str] = &[
-    "mesurer_disque",
-    "essayer_tache_longue",
     // Le service du coffre (src/coffre/commandes.rs).
     "etat_du_coffre",
     "fermer_l_ancienne_version",
