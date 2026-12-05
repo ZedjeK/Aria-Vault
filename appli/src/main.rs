@@ -10,6 +10,7 @@ mod coffre;
 mod commandes;
 mod disque;
 mod dns;
+mod eveil;
 mod moteur;
 mod parametres;
 mod relais;
@@ -65,11 +66,15 @@ fn main() {
                 coffre::commandes::reprendre_les_donnees,
                 coffre::commandes::demarrer_le_coffre,
                 coffre::commandes::arreter_le_coffre,
+                coffre::commandes::appliquer_les_reglages,
                 coffre::commandes::obtenir_le_certificat,
                 coffre::reglages::liste_des_fournisseurs,
                 coffre::reglages::lire_les_reglages_du_coffre,
                 coffre::reglages::enregistrer_le_domaine,
                 coffre::reglages::enregistrer_les_identifiants_dns,
+                coffre::services::enregistrer_le_push,
+                coffre::services::desactiver_le_push,
+                coffre::services::regler_un_interrupteur_du_coffre,
             ],
         )
         // Le service du coffre : son état, son démarrage, sa surveillance, son arrêt (voir `coffre::greffon`).

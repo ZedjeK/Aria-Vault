@@ -25,7 +25,7 @@ use tokio::sync::Mutex;
 
 use super::reel::heritage::dossier_de_l_ancienne;
 use super::reel::{CoffreReel, accepter_l_accord_d_abonne, coffre_reel};
-use super::{ErreurCoffre, EtatCoffre};
+use super::{ErreurCoffre, EtatCoffre, EtatMoteur};
 use crate::parametres::Parametres;
 use crate::releve::systeme_windows::SystemeWindows;
 use crate::releve::{self, Delais};
@@ -105,7 +105,18 @@ impl ServiceCoffre {
             etat: coffre.etat().clone(),
             operation: None,
         };
+        self.regler_la_veille();
         self.diffuser(app);
+    }
+
+    /// La veille du PC : empêchée tant que Vaultwarden tourne et que l'utilisateur l'a demandé, permise sinon. Appelée à
+    /// chaque changement d'état, et quand l'utilisateur coche ou décoche le réglage.
+    pub fn regler_la_veille(&self) {
+        let parametres: Parametres = Reglages::charger(&self.dossier).de_l_appli();
+        let servi = matches!(self.apercu().etat.moteur, EtatMoteur::Actif { .. });
+        if let Err(message) = crate::eveil::regler(parametres.empecher_veille && servi) {
+            journal::consigner(&self.dossier, "veille", &message);
+        }
     }
 
     /// Dit à l'interface où en est le coffre. Sans fenêtre à l'écoute, rien ne se perd : elle relit l'état à l'ouverture.
@@ -268,6 +279,50 @@ pub async fn arreter_le_coffre(
     service.terminer(&app, &coffre);
     journal::consigner(service.dossier(), "coffre", "arrêté");
     Ok(service.apercu())
+}
+
+/// Applique les réglages que Vaultwarden ne lit qu'à son démarrage (push, e-mails, inscriptions, invitations) : il est
+/// redémarré. S'il ne tourne pas, rien n'est fait : les réglages serviront à son prochain démarrage.
+#[tauri::command]
+pub async fn appliquer_les_reglages(
+    app: AppHandle,
+    service: State<'_, ServiceCoffre>,
+) -> Result<EtatPourLInterface, String> {
+    let domaine = service.domaine();
+    if domaine.is_empty() {
+        return Err("le domaine du coffre n'est pas réglé".to_owned());
+    }
+    let mut coffre = service.coffre.lock().await;
+    if !matches!(coffre.etat().moteur, EtatMoteur::Actif { .. }) {
+        return Ok(service.apercu());
+    }
+    service.commencer(&app, "Application des réglages");
+    let tache = taches::commencer(&app, "Application des réglages");
+    tache.avancer(None, "Vaultwarden redémarre");
+    coffre.arreter().await;
+    let resultat = coffre.demarrer(&domaine).await;
+    service.terminer(&app, &coffre);
+    match resultat {
+        Ok(()) => {
+            journal::consigner(
+                service.dossier(),
+                "coffre",
+                "redémarré pour appliquer les réglages",
+            );
+            tache.finir(Ok("réglages appliqués".to_owned()));
+            Ok(service.apercu())
+        }
+        Err(erreur) if est_une_attente(&erreur) => {
+            tache.finir(Ok(erreur.to_string()));
+            Ok(service.apercu())
+        }
+        Err(erreur) => {
+            let message = erreur.to_string();
+            journal::consigner(service.dossier(), "coffre", &message);
+            tache.finir(Err(message.clone()));
+            Err(message)
+        }
+    }
 }
 
 /// Obtient un certificat pour le domaine du coffre, **à la demande de l'utilisateur**. `cgu_acceptees` dit s'il a

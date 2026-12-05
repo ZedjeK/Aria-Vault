@@ -50,6 +50,7 @@ bytes = "1"
 
 [target.'cfg(windows)'.dependencies]
 # JobObjects, Security, Threading et Foundation : le job qui rattache Vaultwarden à l'exe (src/moteur/processus.rs).
+# Power : `SetThreadExecutionState`, qui empêche la mise en veille (src/eveil.rs).
 # Security_Cryptography : DPAPI sans entropie, comme la 0.8.x, pour lire ses secrets (src/reprise/dpapi_ancien.rs).
 windows = { version = "0.62.2", features = [
   "Win32_Foundation",
@@ -57,6 +58,7 @@ windows = { version = "0.62.2", features = [
   "Win32_Security_Cryptography",
   "Win32_Storage_FileSystem",
   "Win32_System_JobObjects",
+  "Win32_System_Power",
   "Win32_System_Threading",
 ] }
 

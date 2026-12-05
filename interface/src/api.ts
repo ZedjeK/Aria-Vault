@@ -149,3 +149,31 @@ export const enregistrerLeDomaine = (saisie: SaisieDuDomaine): Promise<Parametre
 /** Range les identifiants du fournisseur DNS (chiffrés, jamais renvoyés). Refus : `ErreursDeSaisie`. */
 export const enregistrerLesIdentifiantsDns = (valeurs: Record<string, string>): Promise<void> =>
   invoke<void>('enregistrer_les_identifiants_dns', { valeurs });
+
+// ---------------------------------------------------------------------------------------------------------------
+// Les services (appli\src\coffre\services.rs) : la synchronisation instantanée, les inscriptions, les invitations, la
+// veille du PC. Les réglages sont lus avec `lireLesReglagesDuCoffre` ; la clé du push n'est jamais renvoyée.
+// ---------------------------------------------------------------------------------------------------------------
+/** Ce que l'utilisateur saisit pour la synchronisation instantanée ; une clé vide garde celle qui est rangée. */
+export interface SaisieDuPush {
+  region: string;
+  id: string;
+  cle: string;
+}
+
+/** Un réglage que l'on coche ou décoche. */
+export type Interrupteur = 'inscriptions' | 'invitations' | 'veille';
+
+/** Range le push (région, identifiant, clé chiffrée). Refus : `ErreursDeSaisie`. */
+export const enregistrerLePush = (saisie: SaisieDuPush): Promise<Parametres> =>
+  invoke<Parametres>('enregistrer_le_push', { saisie });
+
+/** Désactive le push et efface sa clé. */
+export const desactiverLePush = (): Promise<Parametres> => invoke<Parametres>('desactiver_le_push');
+
+/** Règle un interrupteur. La veille s'applique tout de suite, le reste au prochain démarrage de Vaultwarden. */
+export const reglerUnInterrupteurDuCoffre = (interrupteur: Interrupteur, actif: boolean): Promise<Parametres> =>
+  invoke<Parametres>('regler_un_interrupteur_du_coffre', { interrupteur, actif });
+
+/** Redémarre Vaultwarden pour qu'il lise les réglages ; sans effet s'il ne tourne pas. */
+export const appliquerLesReglages = (): Promise<EtatCoffre> => invoke<EtatCoffre>('appliquer_les_reglages');

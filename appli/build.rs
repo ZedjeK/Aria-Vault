@@ -19,12 +19,17 @@ const COMMANDES_APPLI: &[&str] = &[
     "reprendre_les_donnees",
     "demarrer_le_coffre",
     "arreter_le_coffre",
+    "appliquer_les_reglages",
     "obtenir_le_certificat",
     // Les réglages du coffre (src/coffre/reglages.rs).
     "liste_des_fournisseurs",
     "lire_les_reglages_du_coffre",
     "enregistrer_le_domaine",
     "enregistrer_les_identifiants_dns",
+    // Les services (src/coffre/services.rs).
+    "enregistrer_le_push",
+    "desactiver_le_push",
+    "regler_un_interrupteur_du_coffre",
 ];
 
 /// Ce que `tools\vaultwarden.ps1` prépare, et que l'exe embarque.
