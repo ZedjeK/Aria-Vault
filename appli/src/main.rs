@@ -66,6 +66,10 @@ fn main() {
                 coffre::commandes::demarrer_le_coffre,
                 coffre::commandes::arreter_le_coffre,
                 coffre::commandes::obtenir_le_certificat,
+                coffre::reglages::liste_des_fournisseurs,
+                coffre::reglages::lire_les_reglages_du_coffre,
+                coffre::reglages::enregistrer_le_domaine,
+                coffre::reglages::enregistrer_les_identifiants_dns,
             ],
         )
         // Le service du coffre : son état, son démarrage, sa surveillance, son arrêt (voir `coffre::greffon`).
