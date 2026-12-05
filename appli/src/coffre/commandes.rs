@@ -88,7 +88,7 @@ impl ServiceCoffre {
     }
 
     /// Une opération commence : l'aperçu le dit, l'interface l'apprend.
-    fn commencer(&self, app: &AppHandle, operation: &str) {
+    pub(super) fn commencer(&self, app: &AppHandle, operation: &str) {
         self.apercu
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

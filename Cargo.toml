@@ -26,6 +26,26 @@ expect_used = "deny"
 dbg_macro = "deny"
 todo = "deny"
 
+# Les essais de sauvegarde chiffrée dérivent des clés scrypt (128 Mo) : non optimisée, une dérivation prend plusieurs
+# secondes. Ces crates-là, et elles seules, sont optimisées en développement ; le reste garde ses symboles et ses vérifications.
+[profile.dev.package.scrypt]
+opt-level = 3
+
+[profile.dev.package.salsa20]
+opt-level = 3
+
+[profile.dev.package.pbkdf2]
+opt-level = 3
+
+[profile.dev.package.hmac]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.ring]
+opt-level = 3
+
 [profile.release]
 # Un exe petit et rapide : tout optimisé ensemble, sans symboles de débogage.
 codegen-units = 1

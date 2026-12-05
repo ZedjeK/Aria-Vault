@@ -408,6 +408,8 @@ pub mod reel;
 #[cfg(windows)]
 pub mod reglages;
 #[cfg(windows)]
+pub mod sauvegardes;
+#[cfg(windows)]
 pub mod services;
 #[cfg(windows)]
 pub mod smtp;

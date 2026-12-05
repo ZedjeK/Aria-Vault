@@ -21,6 +21,13 @@
     "allow-regler-un-interrupteur-du-coffre",
     "allow-enregistrer-le-smtp",
     "allow-desactiver-le-smtp",
-    "allow-tester-le-smtp"
+    "allow-tester-le-smtp",
+    "allow-lire-les-sauvegardes",
+    "allow-regler-le-dossier-des-sauvegardes",
+    "allow-ouvrir-le-dossier-des-sauvegardes",
+    "allow-regler-le-chiffrement-des-sauvegardes",
+    "allow-sauvegarder-maintenant",
+    "allow-restaurer-une-sauvegarde",
+    "allow-importer-un-ancien-coffre"
   ]
 }

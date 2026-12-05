@@ -23,6 +23,7 @@
   import { processusDuMoteur, reglagesAAppliquer } from './lib/services';
   import Accueil from './pages/Accueil.svelte';
   import Https from './pages/Https.svelte';
+  import Sauvegardes from './pages/Sauvegardes.svelte';
   import Services from './pages/Services.svelte';
 
   const familles: Famille[] = [
@@ -32,6 +33,7 @@
         { id: 'accueil', titre: 'Accueil' },
         { id: 'https', titre: 'HTTPS' },
         { id: 'services', titre: 'Services' },
+        { id: 'sauvegardes', titre: 'Sauvegardes' },
       ],
     },
   ];
@@ -91,6 +93,8 @@
       />
     {:else if page === 'https'}
       <Https {reglages} {fournisseurs} {etat} {maintenant} signaler={outils.signaler} {rafraichir} />
+    {:else if page === 'sauvegardes'}
+      <Sauvegardes {reglages} {etat} {maintenant} signaler={outils.signaler} {rafraichir} />
     {:else if page === 'services'}
       <Services
         {reglages}

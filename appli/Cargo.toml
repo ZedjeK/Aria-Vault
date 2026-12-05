@@ -20,6 +20,13 @@ tauri-build = { version = "2.7.6", features = [] }
 # Le certificat (src/certificat) : le client ACME, avec ring (comme le TLS du relais) et sans aws-lc-rs, qui demande
 # CMake et NASM sous Windows.
 instant-acme = { version = "0.8.6", default-features = false, features = ["ring", "hyper-rustls", "rcgen"] }
+# Les sauvegardes (src/sauvegarde) : le zip (deflate en Rust, comme les mises à jour du socle), l'heure locale des noms de
+# fichiers (le `time` du socle), et le chiffrement des sauvegardes au format de la 0.8.x : scrypt pour la clé, AES-256-GCM
+# par `ring` (déjà dans l'exe pour le TLS).
+ring = "0.17"
+scrypt = { version = "0.12", default-features = false }
+time = { version = "0.3.55", features = ["formatting", "local-offset", "macros", "parsing"] }
+zip = { version = "9.8.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Le serveur d'e-mails (src/courriel) : le TLS de Windows (SChannel), celui de `ureq`, déjà dans l'exe.
 native-tls = { version = "0.2", default-features = false }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }

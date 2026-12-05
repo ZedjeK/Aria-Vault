@@ -150,6 +150,8 @@ pub enum Interrupteur {
     Invitations,
     /// Le PC ne se met pas en veille tant que le coffre est servi.
     Veille,
+    /// La sauvegarde quotidienne du coffre.
+    SauvegardeAuto,
 }
 
 /// Règle un interrupteur.
@@ -167,12 +169,13 @@ pub fn regler_un_interrupteur(
         Interrupteur::Inscriptions => parametres.inscriptions = actif,
         Interrupteur::Invitations => parametres.invitations = actif,
         Interrupteur::Veille => parametres.empecher_veille = actif,
+        Interrupteur::SauvegardeAuto => parametres.sauvegarde_auto = actif,
     }
     enregistrer(dossier, &mut reglages, &parametres)?;
     Ok(parametres)
 }
 
-fn enregistrer(
+pub(super) fn enregistrer(
     dossier: &Dossier,
     reglages: &mut Reglages,
     parametres: &Parametres,
@@ -230,6 +233,10 @@ pub fn regler_un_interrupteur_du_coffre(
             } else {
                 "permise"
             },
+        ),
+        Interrupteur::SauvegardeAuto => (
+            "sauvegarde quotidienne",
+            if actif { "activée" } else { "désactivée" },
         ),
     };
     aria_coeur::journal::consigner(&etat.dossier, "services", &format!("{nom} : {dit}"));

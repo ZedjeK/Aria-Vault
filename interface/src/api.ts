@@ -162,7 +162,7 @@ export interface SaisieDuPush {
 }
 
 /** Un réglage que l'on coche ou décoche. */
-export type Interrupteur = 'inscriptions' | 'invitations' | 'veille';
+export type Interrupteur = 'inscriptions' | 'invitations' | 'veille' | 'sauvegardeAuto';
 
 /** Range le push (région, identifiant, clé chiffrée). Refus : `ErreursDeSaisie`. */
 export const enregistrerLePush = (saisie: SaisieDuPush): Promise<Parametres> =>
@@ -204,3 +204,62 @@ export const desactiverLeSmtp = (): Promise<Parametres> => invoke<Parametres>('d
 
 /** Envoie un e-mail de test avec les réglages rangés ; un destinataire vide, c'est l'adresse d'expédition. */
 export const testerLeSmtp = (destinataire: string): Promise<void> => invoke<void>('tester_le_smtp', { destinataire });
+
+// ---------------------------------------------------------------------------------------------------------------
+// Les sauvegardes (appli\src\coffre\sauvegardes.rs). La phrase des sauvegardes n'est jamais renvoyée ; une sauvegarde
+// se désigne par son nom, jamais par son chemin.
+// ---------------------------------------------------------------------------------------------------------------
+/** Une sauvegarde de la liste. */
+export interface InfoSauvegarde {
+  nom: string;
+  /** Son heure locale, sans fuseau : `2026-10-12T21:30:00`. Un navigateur la lit comme une heure locale. */
+  date: string;
+  taille: number;
+  chiffree: boolean;
+}
+
+/** Ce que la page Sauvegardes affiche. */
+export interface VueDesSauvegardes {
+  /** Vide tant qu'aucun dossier n'est choisi. */
+  dossier: string;
+  /** Sur le même lecteur que le coffre, et hors OneDrive : une panne du disque emporterait les deux. */
+  memeDisque: boolean;
+  auto: boolean;
+  /** La date de la dernière sauvegarde (RFC 3339). */
+  derniere: string | null;
+  liste: InfoSauvegarde[];
+  /** Le nombre de sauvegardes gardées par la rotation. */
+  garder: number;
+  /** Les nouvelles sauvegardes sont chiffrées. */
+  chiffrees: boolean;
+  /** Pourquoi la liste n'a pas pu être lue. */
+  erreur: string | null;
+}
+
+/** L'issue d'une demande de restauration : faite, ou la phrase d'une sauvegarde chiffrée est à donner. */
+export type IssueDeLaRestauration =
+  | { quoi: 'faite'; ancien: string | null }
+  | { quoi: 'phraseDemandee'; message: string | null };
+
+export const lireLesSauvegardes = (): Promise<VueDesSauvegardes> => invoke<VueDesSauvegardes>('lire_les_sauvegardes');
+
+/** Range le dossier des sauvegardes (créé s'il n'existe pas). Refus : `ErreursDeSaisie` (clé `general`). */
+export const reglerLeDossierDesSauvegardes = (chemin: string): Promise<Parametres> =>
+  invoke<Parametres>('regler_le_dossier_des_sauvegardes', { chemin });
+
+export const ouvrirLeDossierDesSauvegardes = (): Promise<void> => invoke<void>('ouvrir_le_dossier_des_sauvegardes');
+
+/** Active (avec la phrase) ou désactive le chiffrement des nouvelles sauvegardes. Refus : `ErreursDeSaisie`. */
+export const reglerLeChiffrementDesSauvegardes = (actif: boolean, phrase: string): Promise<Parametres> =>
+  invoke<Parametres>('regler_le_chiffrement_des_sauvegardes', { actif, phrase });
+
+/** Sauvegarde le coffre maintenant ; il est mis en pause quelques secondes. */
+export const sauvegarderMaintenant = (): Promise<InfoSauvegarde> => invoke<InfoSauvegarde>('sauvegarder_maintenant');
+
+/** Remplace le coffre par une sauvegarde ; une phrase vide veut dire « celle qui est rangée sur ce PC ». */
+export const restaurerUneSauvegarde = (nom: string, phrase: string): Promise<IssueDeLaRestauration> =>
+  invoke<IssueDeLaRestauration>('restaurer_une_sauvegarde', { nom, phrase });
+
+/** Remplace le coffre par un autre dossier `data` ; rend le dossier où l'ancien coffre est mis de côté. */
+export const importerUnAncienCoffre = (chemin: string): Promise<string | null> =>
+  invoke<string | null>('importer_un_ancien_coffre', { chemin });
