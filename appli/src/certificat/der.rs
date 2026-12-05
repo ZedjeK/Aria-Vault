@@ -249,9 +249,14 @@ mod tests {
     #[test]
     fn un_certificat_tronque_ou_quelconque_ne_donne_rien() {
         let der = certificat(2026, 2030);
-        for coupe in [0, 1, 5, 20, 60, der.len() / 2] {
-            assert_eq!(validite(&der[..coupe]), None, "coupé à {coupe}");
+        for coupe in [0, 1, 5, 20, 60] {
+            assert_eq!(validite(&der[..coupe]), None, "certificat coupé trop court");
         }
+        assert_eq!(
+            validite(&der[..der.len() / 2]),
+            None,
+            "certificat coupé à la moitié"
+        );
         assert_eq!(validite(b"pas un certificat"), None);
         assert_eq!(validite(&[0x30, 0x00]), None);
         assert_eq!(

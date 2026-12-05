@@ -409,9 +409,14 @@ mod tests {
     fn le_debug_d_un_certificat_ne_montre_pas_la_cle() {
         let certificat = Certificat::nouveau("CHAINE".to_owned(), "CLE-TRES-SECRETE".to_owned());
         let texte = format!("{certificat:?}");
+        // Message fixe : si le `Debug` laissait voir la clé, l'échec ne doit pas la recopier dans le journal des tests.
         assert!(
-            !texte.contains("TRES-SECRETE") && texte.contains("<secrète>"),
-            "{texte}"
+            !texte.contains("TRES-SECRETE"),
+            "le Debug d'un certificat laisse voir la clé privée"
+        );
+        assert!(
+            texte.contains("<secrète>"),
+            "le Debug d'un certificat ne dit pas que la clé est secrète"
         );
         assert_eq!(certificat.cle_pem(), "CLE-TRES-SECRETE");
     }

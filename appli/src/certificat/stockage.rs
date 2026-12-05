@@ -244,7 +244,7 @@ mod tests {
         let (_temp, dossier) = dossier();
         let coffre = Coffre::du_dossier(&dossier, &NORMALE);
         let cert = certificat(2026, 2030);
-        for texte in [
+        for (numero, texte) in [
             "pas un certificat".to_owned(),
             format!("# domaine : x\n{}\n", cert.chaine_pem),
             format!("{}\n{}\n", cert.chaine_pem, cert.cle_pem()),
@@ -254,9 +254,16 @@ mod tests {
                 cert.chaine_pem.replace("CERTIFICATE", "CERTIFICAT"),
                 cert.cle_pem()
             ),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             coffre.enregistrer("tls-certificat", &texte).unwrap();
-            assert!(Stockage::new(&coffre).lire().is_none(), "{texte:.40}");
+            // Le cas par son numéro, jamais par son contenu : un échec ne doit rien recopier d'un certificat.
+            assert!(
+                Stockage::new(&coffre).lire().is_none(),
+                "le cas {numero} se lit alors qu'il ne devrait pas"
+            );
         }
     }
 
