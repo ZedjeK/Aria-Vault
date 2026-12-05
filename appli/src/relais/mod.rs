@@ -13,12 +13,13 @@
 //!
 //! Seul IPv4 est écouté (`0.0.0.0`). Aucun port 80, aucune redirection : le coffre ne se joint qu'en HTTPS.
 
-// Branché par la PR des pages, avec le moteur, la reprise et le certificat : d'ici là, seuls les tests s'en servent.
+// Seul reste inutilisé en production : l'adresse d'écoute choisie par Windows, que les tests relisent (ils écoutent sur un port
+// libre). Le service connaît le port : le 443.
 #![cfg_attr(
     not(test),
     expect(
         dead_code,
-        reason = "branché par la PR des pages, avec le moteur, la reprise et le certificat"
+        reason = "les tests relisent l'adresse d'écoute que Windows a choisie"
     )
 )]
 

@@ -260,6 +260,8 @@ pub fn convertir(ancienne: &AncienneConfig, protection: &impl Protection) -> Con
             sauvegardes_chiffrees: ancienne.sauvegardes_chiffrees,
             derniere_sauvegarde: derniere,
             empecher_veille: ancienne.empecher_veille,
+            // La 0.8.x n'avait pas ce réglage : le vrai Let's Encrypt.
+            certificat_de_test: false,
             push,
             smtp,
         },

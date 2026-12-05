@@ -48,6 +48,9 @@ pub struct Parametres {
     pub derniere_sauvegarde: Option<String>,
     /// Le PC ne se met pas en veille tant que le coffre est servi.
     pub empecher_veille: bool,
+    /// Le certificat vient de l'environnement de test de Let's Encrypt (que rien ne reconnaît, mais aux limites de débit
+    /// larges) : pour essayer sans risquer de faire refuser le domaine par le vrai.
+    pub certificat_de_test: bool,
     /// La synchronisation instantanée des téléphones ; sa clé est dans `secrets\`.
     pub push: Option<ParametresPush>,
     /// Les e-mails ; le mot de passe est dans `secrets\`.
@@ -92,6 +95,7 @@ impl Default for Parametres {
             sauvegardes_chiffrees: false,
             derniere_sauvegarde: None,
             empecher_veille: false,
+            certificat_de_test: false,
             push: None,
             smtp: None,
         }
@@ -107,6 +111,7 @@ mod tests {
         let p = Parametres::default();
         assert!(p.ip_auto && p.sauvegarde_auto);
         assert!(!p.inscriptions && !p.invitations && !p.sauvegardes_chiffrees && !p.empecher_veille);
+        assert!(!p.certificat_de_test, "le vrai Let's Encrypt par défaut");
         assert_eq!(p.fournisseur, "duckdns");
     }
 

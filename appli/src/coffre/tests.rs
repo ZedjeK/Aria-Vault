@@ -767,3 +767,67 @@ fn les_erreurs_se_lisent_en_francais_sans_rien_de_secret() {
         "Vaultwarden ne démarre pas : port pris"
     );
 }
+
+#[tokio::test]
+async fn reevaluer_l_attente_la_pose_ou_la_leve_sans_rien_demarrer() {
+    let (mut service, outils) = coffre(Scenario {
+        ancienne: Some("0.8.1".to_owned()),
+        reprise: true,
+        ..Scenario::default()
+    });
+    service.reevaluer_l_attente();
+    assert_eq!(
+        service.etat().attente,
+        Some(Attente::AncienneVersion {
+            version: "0.8.1".to_owned()
+        })
+    );
+    // L'ancienne version est fermée : reste la reprise.
+    service.heritage.ancienne = None;
+    service.reevaluer_l_attente();
+    assert_eq!(service.etat().attente, Some(Attente::Reprise));
+    // La reprise est faite : plus rien n'attend.
+    service.heritage.reprise = false;
+    service.reevaluer_l_attente();
+    assert_eq!(service.etat().attente, None);
+    assert!(
+        outils.appels().is_empty(),
+        "réévaluer ne démarre rien : {:?}",
+        outils.appels()
+    );
+    assert_eq!(service.etat().moteur, EtatMoteur::Arrete);
+}
+
+#[test]
+fn les_bornes_du_renouvellement_et_du_service_a_la_seconde() {
+    // La règle de renouvellement est ici, et nulle part ailleurs : 30 jours de la fin, ou un autre domaine, ou pas
+    // encore valable. Servir demande un certificat pour ce domaine, ni expiré ni pas encore valable.
+    let c = valable(90);
+    let (debut, fin) = (c.debut, c.fin);
+    assert!(!c.a_renouveler(DOMAINE, debut + JOUR), "au début de la validité");
+    assert!(
+        !c.a_renouveler(DOMAINE, fin - AVANT_FIN - 1),
+        "une seconde de plus que 30 jours avant la fin"
+    );
+    assert!(c.a_renouveler(DOMAINE, fin - AVANT_FIN), "à 30 jours pile");
+    assert!(c.a_renouveler(DOMAINE, fin + 1), "expiré");
+    assert!(
+        c.a_renouveler(DOMAINE, debut - 1),
+        "pas encore valable : l'horloge ment ou le certificat est faux"
+    );
+    assert!(
+        c.a_renouveler("autre.exemple.fr", debut + JOUR),
+        "un autre domaine"
+    );
+
+    assert!(c.servable(DOMAINE, debut), "dès la première seconde");
+    assert!(c.servable(DOMAINE, fin - 1), "jusqu'à la dernière");
+    assert!(!c.servable(DOMAINE, fin), "plus à la seconde de la fin");
+    assert!(!c.servable(DOMAINE, debut - 1), "pas avant le début");
+    assert!(
+        !c.servable("autre.exemple.fr", debut + JOUR),
+        "pas pour un autre domaine"
+    );
+    // On peut servir un certificat qu'on renouvelle déjà : c'est le but du renouvellement à 30 jours.
+    assert!(c.servable(DOMAINE, fin - AVANT_FIN) && c.a_renouveler(DOMAINE, fin - AVANT_FIN));
+}

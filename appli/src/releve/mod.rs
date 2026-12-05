@@ -19,15 +19,6 @@
 //! Le nom du signal est un paramètre de la couche Windows, jamais une constante qu'un test pourrait ouvrir : celui de
 //! la 0.8.x est écouté par l'appli de l'utilisateur, et le déclencher par erreur la fermerait.
 
-// Branchée par la PR des pages, avec le démarrage du moteur et la reprise : d'ici là, seuls les tests s'en servent.
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "branchée par la PR des pages, avec la reprise et le moteur"
-    )
-)]
-
 #[cfg(windows)]
 pub mod systeme_windows;
 
@@ -176,6 +167,19 @@ fn est_un_exe_d_aria_vault(nom: &str) -> bool {
     bas.starts_with("aria-vault") && bas.ends_with(".exe")
 }
 
+/// L'ancienne version encore lancée, **sans rien fermer** : celle que `base\instance.json` décrit, si elle est plus
+/// ancienne que `version`, n'est pas ce processus (`pid_courant`) et tourne toujours.
+///
+/// Un PID peut avoir été repris par un autre processus depuis : la date de création le dirait, et un
+/// `instance.json` périmé (plantage, redémarrage du PC) ne décrit alors plus personne.
+pub fn detecter(base: &Path, version: &str, pid_courant: u32, systeme: &impl Systeme) -> Option<Instance> {
+    let instance = lire(base)?;
+    if instance.pid == pid_courant || !plus_recente(version, &instance.version) {
+        return None;
+    }
+    (systeme.creation_de(instance.pid) == Some(instance.creation)).then_some(instance)
+}
+
 /// Relève une ancienne version encore lancée, si `base\instance.json` en décrit une plus ancienne que `version`.
 /// `pid_courant` est celui de ce processus : on ne se relève jamais soi-même.
 pub fn relever(
@@ -185,16 +189,9 @@ pub fn relever(
     systeme: &impl Systeme,
     delais: Delais,
 ) -> Releve {
-    let Some(instance) = lire(base) else {
+    let Some(instance) = detecter(base, version, pid_courant, systeme) else {
         return Releve::Rien;
     };
-    if instance.pid == pid_courant || !plus_recente(version, &instance.version) {
-        return Releve::Rien;
-    }
-    // Un PID peut avoir été repris par un autre processus depuis : la date de création le dirait.
-    if systeme.creation_de(instance.pid) != Some(instance.creation) {
-        return Releve::Rien;
-    }
     let impossible = |raison: String| Releve::Impossible {
         version: instance.version.clone(),
         pid: instance.pid,
@@ -454,6 +451,66 @@ mod tests {
         assert!(
             matches!(resultat, Releve::FermeeProprement { .. }),
             "{resultat:?}"
+        );
+    }
+
+    #[test]
+    fn detecter_voit_l_ancienne_version_sans_rien_fermer() {
+        let base = base_avec(&ancienne());
+        let faux = Faux::docile();
+        let vue = detecter(base.path(), "0.9.0", 77, &faux).unwrap();
+        assert_eq!((vue.pid, vue.version.as_str()), (4242, "0.8.1"));
+        assert_eq!(faux.appels(), ["creation"], "ni signal, ni attente, ni arrêt");
+    }
+
+    #[test]
+    fn detecter_ne_voit_rien_la_ou_relever_ne_ferait_rien() {
+        // Pas de fichier, soi-même, version identique ou plus récente, fichier périmé, processus disparu.
+        let sans_fichier = tempfile::tempdir().unwrap();
+        assert!(detecter(sans_fichier.path(), "0.9.0", 77, &Faux::docile()).is_none());
+        let base = base_avec(&ancienne());
+        assert!(
+            detecter(base.path(), "0.9.0", 4242, &Faux::docile()).is_none(),
+            "soi-même"
+        );
+        assert!(
+            detecter(base.path(), "0.8.1", 77, &Faux::docile()).is_none(),
+            "version identique"
+        );
+        assert!(
+            detecter(base.path(), "0.8.0", 77, &Faux::docile()).is_none(),
+            "version plus ancienne"
+        );
+        let perime = Faux {
+            creation: Some(2_000),
+            ..Faux::docile()
+        };
+        assert!(
+            detecter(base.path(), "0.9.0", 77, &perime).is_none(),
+            "autre date de création"
+        );
+        let disparu = Faux {
+            creation: None,
+            ..Faux::docile()
+        };
+        assert!(
+            detecter(base.path(), "0.9.0", 77, &disparu).is_none(),
+            "processus disparu"
+        );
+    }
+
+    #[test]
+    fn relever_et_detecter_s_accordent() {
+        let base = base_avec(&ancienne());
+        assert!(detecter(base.path(), "0.9.0", 77, &Faux::docile()).is_some());
+        assert!(matches!(
+            relever_avec(base.path(), &Faux::docile()),
+            Releve::FermeeProprement { .. }
+        ));
+        assert!(detecter(base.path(), "0.8.1", 77, &Faux::docile()).is_none());
+        assert_eq!(
+            relever(base.path(), "0.8.1", 77, &Faux::docile(), Delais::default()),
+            Releve::Rien
         );
     }
 

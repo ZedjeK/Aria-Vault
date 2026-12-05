@@ -24,7 +24,7 @@
 mod ancienne;
 mod copie;
 #[cfg(windows)]
-mod dpapi_ancien;
+pub mod dpapi_ancien;
 
 use std::ffi::OsString;
 use std::fs;
