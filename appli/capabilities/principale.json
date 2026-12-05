@@ -10,10 +10,14 @@
     "allow-reprendre-les-donnees",
     "allow-demarrer-le-coffre",
     "allow-arreter-le-coffre",
+    "allow-appliquer-les-reglages",
     "allow-obtenir-le-certificat",
     "allow-liste-des-fournisseurs",
     "allow-lire-les-reglages-du-coffre",
     "allow-enregistrer-le-domaine",
-    "allow-enregistrer-les-identifiants-dns"
+    "allow-enregistrer-les-identifiants-dns",
+    "allow-enregistrer-le-push",
+    "allow-desactiver-le-push",
+    "allow-regler-un-interrupteur-du-coffre"
   ]
 }

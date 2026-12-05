@@ -110,7 +110,7 @@ pub struct SaisieDuDomaine {
 }
 
 /// Une erreur qui n'est pas d'un champ.
-fn generale(message: impl Into<String>) -> ErreursDeSaisie {
+pub(super) fn generale(message: impl Into<String>) -> ErreursDeSaisie {
     BTreeMap::from([("general".to_owned(), message.into())])
 }
 

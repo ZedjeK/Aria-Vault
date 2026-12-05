@@ -20,8 +20,10 @@
     type ReglagesDuCoffre,
   } from './api';
   import { pastillesDuCoffre } from './lib/coffre';
+  import { processusDuMoteur, reglagesAAppliquer } from './lib/services';
   import Accueil from './pages/Accueil.svelte';
   import Https from './pages/Https.svelte';
+  import Services from './pages/Services.svelte';
 
   const familles: Famille[] = [
     {
@@ -29,6 +31,7 @@
       pages: [
         { id: 'accueil', titre: 'Accueil' },
         { id: 'https', titre: 'HTTPS' },
+        { id: 'services', titre: 'Services' },
       ],
     },
   ];
@@ -40,7 +43,14 @@
   /** Les secondes depuis 1970, remises à jour chaque minute : les jours qui restent au certificat en dépendent. */
   let maintenant = $state(Math.floor(Date.now() / 1000));
 
+  /**
+   * Le numéro du processus Vaultwarden quand un réglage qu'il lit au démarrage a changé : tant qu'il tourne sous ce
+   * numéro, des réglages attendent d'être appliqués. Il vit ici et non dans la page, pour survivre à un changement de page.
+   */
+  let processusAuChangement = $state<number | null>(null);
+
   const pastilles = $derived(pastillesDuCoffre(etat, maintenant));
+  const aAppliquer = $derived(reglagesAAppliquer(etat, processusAuChangement));
 
   /** Relit l'état et les réglages ; une page l'appelle après chaque geste qui les change. */
   async function rafraichir() {
@@ -81,6 +91,15 @@
       />
     {:else if page === 'https'}
       <Https {reglages} {fournisseurs} {etat} {maintenant} signaler={outils.signaler} {rafraichir} />
+    {:else if page === 'services'}
+      <Services
+        {reglages}
+        {etat}
+        {aAppliquer}
+        marquer={() => (processusAuChangement = processusDuMoteur(etat))}
+        signaler={outils.signaler}
+        {rafraichir}
+      />
     {/if}
   {/snippet}
 </Fenetre>
