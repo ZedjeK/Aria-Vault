@@ -673,9 +673,14 @@ async fn un_remplacement_refuse_par_le_relais_garde_l_ancien_et_le_dit() {
         "le relais continue avec l'ancien"
     );
     let message = service.etat().certificat_message.clone().unwrap();
+    // Messages fixes : un échec de test ne recopie rien de ce qui touche à un certificat dans le journal des tests.
     assert!(
-        message.contains("refusé par le relais") && message.contains("la clé ne va pas avec le certificat"),
-        "{message}"
+        message.contains("refusé par le relais"),
+        "l'état ne dit pas que le relais a refusé le certificat"
+    );
+    assert!(
+        message.contains("la clé ne va pas avec le certificat"),
+        "l'état ne donne pas la raison du refus"
     );
 }
 
