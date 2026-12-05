@@ -5,6 +5,7 @@
 // Pas de console derrière la fenêtre, sauf en débogage.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod certificat;
 mod commandes;
 mod disque;
 mod dns;

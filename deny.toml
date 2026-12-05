@@ -37,6 +37,9 @@ allow = [
     "Zlib",
     # webpki-root-certs : la liste des certificats racines.
     "CDLA-Permissive-2.0",
+    # ring (crypto de rustls et du client ACME, décision du 2026-12-05), untrusted et rustls-webpki : la licence ISC,
+    # permissive, équivalente à la MIT.
+    "ISC",
 ]
 confidence-threshold = 0.9
 exceptions = []
