@@ -23,6 +23,7 @@ use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{AppHandle, Manager, RunEvent, Wry};
 
 use super::commandes::{ServiceCoffre, arreter_a_la_sortie};
+use super::sauvegardes::{boucle_quotidienne, reparer_au_lancement};
 use super::{ErreurCoffre, EtatMoteur};
 
 /// L'argument qui empêche le démarrage du coffre au lancement.
@@ -59,10 +60,16 @@ pub fn greffon(arguments: Vec<String>) -> TauriPlugin<Wry> {
                 arguments.iter().any(|a| a == ARGUMENT_SANS_COFFRE),
                 proposition_d_installation(&dossier, &arguments),
             );
+            if demarrer {
+                // Un remplacement du coffre interrompu (coupure, plantage) se termine ou s'annule avant tout le reste.
+                reparer_au_lancement(&dossier);
+            }
             app.manage(ServiceCoffre::new(dossier));
             if demarrer {
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move { boucle(app).await });
+                let pour_la_boucle = app.clone();
+                tauri::async_runtime::spawn(async move { boucle(pour_la_boucle).await });
+                let pour_la_sauvegarde = app.clone();
+                tauri::async_runtime::spawn(async move { boucle_quotidienne(pour_la_sauvegarde).await });
             }
             Ok(())
         })

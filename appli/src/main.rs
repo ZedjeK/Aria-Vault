@@ -17,6 +17,7 @@ mod parametres;
 mod relais;
 mod releve;
 mod reprise;
+mod sauvegarde;
 mod vaultwarden;
 
 use aria_coeur::fenetre::{self, Appli};
@@ -79,6 +80,13 @@ fn main() {
                 coffre::smtp::enregistrer_le_smtp,
                 coffre::smtp::desactiver_le_smtp,
                 coffre::smtp::tester_le_smtp,
+                coffre::sauvegardes::lire_les_sauvegardes,
+                coffre::sauvegardes::regler_le_dossier_des_sauvegardes,
+                coffre::sauvegardes::ouvrir_le_dossier_des_sauvegardes,
+                coffre::sauvegardes::regler_le_chiffrement_des_sauvegardes,
+                coffre::sauvegardes::sauvegarder_maintenant,
+                coffre::sauvegardes::restaurer_une_sauvegarde,
+                coffre::sauvegardes::importer_un_ancien_coffre,
             ],
         )
         // Le service du coffre : son état, son démarrage, sa surveillance, son arrêt (voir `coffre::greffon`).

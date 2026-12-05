@@ -14,6 +14,7 @@
     type EtatCoffre,
     type Parametres,
   } from '../api';
+  import { texteDeLaDerniereDesReglages } from '../lib/sauvegardes';
   import {
     actionPrincipale,
     liensActifs,
@@ -135,6 +136,15 @@
   </div>
 </Panneau>
 
+<Panneau titre="Sauvegarde">
+  <p class="gros">{texteDeLaDerniereDesReglages(parametres, maintenant * 1000)}</p>
+  {#if parametres && parametres.dossierSauvegarde !== ''}
+    <p class="discret">Dans <span class="code">{parametres.dossierSauvegarde}</span>{parametres.sauvegardeAuto ? ', une fois par jour.' : ' ; la sauvegarde quotidienne est désactivée.'}</p>
+  {:else if parametres}
+    <p class="discret">Tant qu’aucun dossier n’est choisi, aucune sauvegarde n’est faite : choisis-le dans la page Sauvegardes.</p>
+  {/if}
+</Panneau>
+
 {#if bilan}
   <Panneau titre="Reprise des données">
     <p class="discret">Copie de sécurité : <span class="code">{bilan.copie}</span></p>
@@ -192,6 +202,13 @@
   ul {
     margin: 4px 0 10px;
     padding-left: 20px;
+  }
+
+  .gros {
+    margin: 2px 0 6px;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
   }
 
   /* Le schéma : quatre étapes reliées par trois liens, qui avancent quand une requête peut les traverser. */

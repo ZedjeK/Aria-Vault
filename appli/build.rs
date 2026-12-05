@@ -34,6 +34,14 @@ const COMMANDES_APPLI: &[&str] = &[
     "enregistrer_le_smtp",
     "desactiver_le_smtp",
     "tester_le_smtp",
+    // Les sauvegardes (src/coffre/sauvegardes.rs).
+    "lire_les_sauvegardes",
+    "regler_le_dossier_des_sauvegardes",
+    "ouvrir_le_dossier_des_sauvegardes",
+    "regler_le_chiffrement_des_sauvegardes",
+    "sauvegarder_maintenant",
+    "restaurer_une_sauvegarde",
+    "importer_un_ancien_coffre",
 ];
 
 /// Ce que `tools\vaultwarden.ps1` prépare, et que l'exe embarque.

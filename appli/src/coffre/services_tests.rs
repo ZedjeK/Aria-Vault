@@ -248,6 +248,10 @@ fn chaque_interrupteur_ne_change_que_son_reglage() {
 
     let p = regler_un_interrupteur(&dossier, Interrupteur::Inscriptions, false).unwrap();
     assert!(!p.inscriptions && p.invitations && p.empecher_veille);
+    // La sauvegarde quotidienne est active d'office (comme la 0.8.x) : la décocher ne touche pas aux autres.
+    assert!(p.sauvegarde_auto);
+    let p = regler_un_interrupteur(&dossier, Interrupteur::SauvegardeAuto, false).unwrap();
+    assert!(!p.sauvegarde_auto && p.invitations && p.empecher_veille && !p.inscriptions);
 }
 
 #[test]
@@ -256,6 +260,8 @@ fn les_interrupteurs_se_lisent_en_camel_case() {
     assert_eq!(lu, Interrupteur::Veille);
     let lu: Interrupteur = serde_json::from_str("\"inscriptions\"").unwrap();
     assert_eq!(lu, Interrupteur::Inscriptions);
+    let lu: Interrupteur = serde_json::from_str("\"sauvegardeAuto\"").unwrap();
+    assert_eq!(lu, Interrupteur::SauvegardeAuto);
     assert!(serde_json::from_str::<Interrupteur>("\"autre\"").is_err());
 }
 
