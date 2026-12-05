@@ -10,6 +10,8 @@ accepted = [
     "Unicode-3.0",
     "Zlib",
     "CDLA-Permissive-2.0",
+    # `ring`, `rustls-webpki` et `untrusted` (le TLS du relais et le client ACME) : la même ISC que dans deny.toml.
+    "ISC",
 ]
 
 # L'exe ne tourne que sous Windows.

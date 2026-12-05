@@ -8,20 +8,37 @@
   Ton coffre de mots de passe Vaultwarden, en HTTPS, dans un seul exe Windows.
 </p>
 
-> **Refonte en cours.** Aria Vault passe sur le socle des applis Aria (Rust, Tauri 2, Svelte 5). Le code de ce
-> dépôt prépare la version 0.9.0 et n'est pas encore utilisable : la dernière version publiée (0.8.x, en Go) reste celle
-> de la [page des versions](https://github.com/ZedjeK/Aria-Vault/releases/latest). Le code de la 0.8.x est gardé
-> dans la branche [`legacy/go-0.8`](https://github.com/ZedjeK/Aria-Vault/tree/legacy/go-0.8).
+> **Tu viens de la 0.8.x ?** Cette version remplace la 0.8.x (écrite en Go) et reprend tes données sur place,
+> avec ton accord : voir « Premiers pas ». Le code de la 0.8.x est gardé dans la branche
+> [`legacy/go-0.8`](https://github.com/ZedjeK/Aria-Vault/tree/legacy/go-0.8).
 
 ## Ce qu'il fait
 
-Ce que l'appli permet, en clair, sans jargon.
+Aria Vault fait tourner [Vaultwarden](https://github.com/dani-garcia/vaultwarden), un serveur de mots de passe
+compatible Bitwarden, sur ton PC Windows, et le sert en HTTPS à tes applis Bitwarden (téléphone, navigateur, PC), sur ton
+réseau local ou par ton VPN.
+
+- Vaultwarden et son interface web sont dans l'exe : rien d'autre à installer.
+- Un vrai certificat Let's Encrypt, obtenu par une preuve posée chez ton fournisseur DNS (DuckDNS, Cloudflare,
+  OVHcloud ou deSEC) : aucun port à ouvrir sur ta box, le coffre n'est jamais exposé sur Internet.
+- Ton domaine pointe vers l'adresse locale de ce PC, qu'Aria tient à jour.
+- Des sauvegardes du coffre, relues et chiffrées si tu veux, la synchronisation instantanée des téléphones et les
+  e-mails de Vaultwarden.
 
 ## Avant de commencer
 
 Windows 11, ou Windows 10 22H2, en 64 bits. L'appli ne demande rien d'autre à
 installer : WebView2, le moteur d'affichage de Windows, y est déjà présent (s'il
-manque, voir « Si ça ne marche pas »). Droits, ports et matériel nécessaires.
+manque, voir « Si ça ne marche pas »). Il te faut aussi :
+
+- un nom de domaine chez DuckDNS (gratuit), Cloudflare, OVHcloud ou deSEC, et le jeton d'API de ce fournisseur (la page
+  HTTPS explique où le créer) ;
+- que ce PC reste allumé quand tu veux joindre le coffre, avec une adresse qui ne change pas (la page HTTPS explique
+  comment la réserver sur ta box) ;
+- le port 443 libre sur ce PC, et le port 8000 sur `127.0.0.1` pour Vaultwarden. Windows peut demander d'autoriser
+  l'appli dans son pare-feu, pour les réseaux privés seulement.
+
+Aucun droit administrateur n'est nécessaire.
 
 ## Installation
 
@@ -72,26 +89,55 @@ elle-même.
 
 ## Premiers pas
 
-Au premier lancement, un assistant présente l'appli et règle l'essentiel ; il se
-rouvre depuis les Paramètres. Ce que l'appli fait ensuite, étape par étape.
+Au premier lancement, un assistant présente l'appli et règle l'essentiel ; il se rouvre depuis les Paramètres. Ensuite :
+
+1. **Page HTTPS** : choisis ton fournisseur DNS, saisis ton domaine, ton e-mail (facultatif) et les identifiants du
+   fournisseur (le tutoriel de la page montre où les créer), puis « Enregistrer ».
+2. **Page HTTPS, panneau « Certificat »** : coche l'accord d'abonné de Let's Encrypt et clique sur « Obtenir le
+   certificat ». Il est ensuite renouvelé tout seul, 30 jours avant la fin, tant que le coffre tourne.
+3. **Page HTTPS, panneau « Une adresse fixe pour ce PC »** : réserve l'adresse de ce PC sur ta box (Freebox, Livebox,
+   Bbox, SFR ou autre).
+4. **Accueil** : « Démarrer le coffre ». Dans l'appli Bitwarden, choisis « Serveur auto-hébergé » et saisis
+   `https://ton-domaine`.
+5. **Page Sauvegardes** : choisis le dossier des sauvegardes, de préférence sur un autre disque ou dans OneDrive.
+
+**Tu viens de la 0.8.x ?** Au lancement, l'accueil affiche « À faire avant de démarrer » :
+
+- « Fermer l'ancienne version… » ferme ta 0.8.x encore lancée, après ton accord (Vaultwarden s'arrête avec elle).
+- « Reprendre mes données… » reprend tes réglages et tes secrets, sur place dans `%USERPROFILE%\.Aria-Vault`, après une
+  copie de sécurité dans `sauvegardes\` ; ton coffre (`data\`) n'est pas modifié. Ce qui n'a pas pu être repris est dit.
+- **Le certificat de la 0.8.x n'est pas repris** : demande-en un nouveau (page HTTPS, un clic) avant de démarrer.
 
 ## Au quotidien
 
-Section optionnelle : supprime-la si elle reste vide.
+- **Accueil** : l'état du coffre, de l'adresse IP et de la dernière sauvegarde.
+- **Services** : la synchronisation instantanée des téléphones, les e-mails (avec un e-mail de test), les inscriptions,
+  les invitations, et « Empêcher la mise en veille » tant que le coffre sert. Vaultwarden lit ces réglages à son
+  démarrage : « Appliquer et redémarrer le coffre » les lui fait lire.
+- **Sauvegardes** : le coffre est copié, relu, puis la copie est chiffrée si tu l'as demandé. Le coffre est mis en pause
+  quelques secondes pendant la copie. Une restauration ne supprime rien : le coffre en place est mis de côté.
+- **Réglages d'Aria** (page Sauvegardes) : un fichier `.ariavault`, entièrement chiffré par une phrase de passe, pour passer
+  ton domaine, tes identifiants DNS, le push et les e-mails d'un PC à l'autre.
 
 ## Où sont tes données
 
 Tout est dans `%USERPROFILE%\.Aria-Vault` :
 
+- `data\` : ton coffre (la base de Vaultwarden, ses clés, les pièces jointes) ;
 - `reglages.json` : tes réglages ;
 - `journal.json` : les 500 dernières opérations ;
-- `sauvegardes\` : une copie datée avant chaque modification, et la version précédente de l'appli ; une copie
-  se restaure depuis la page « Journal », après une copie de l'état actuel ;
-- `secrets\` : ce que l'appli garde de secret, chiffré pour ton compte Windows (supprime la ligne si elle n'en garde pas) ;
-- `cache\` : données de l'interface et fichiers de travail, recréés au besoin ;
+- `sauvegardes\` : la version précédente de l'appli, une copie datée avant chaque modification d'un fichier de
+  l'appli, et la copie de sécurité de la reprise ;
+- `secrets\` : ce que l'appli garde de secret, chiffré pour ton compte Windows (identifiants DNS, clé du push, mot de
+  passe des e-mails, phrase des sauvegardes, certificat) ;
+- `certificats\` : les certificats de la 0.8.x, gardés tels quels ;
+- `cache\` : Vaultwarden et son interface web, extraits de l'exe et vérifiés, et les données de l'interface, recréés au
+  besoin ;
 - `programme\` : l'appli installée.
 
-Supprimer ce dossier efface tes réglages et tes données : l'appli repart à neuf.
+Les **sauvegardes du coffre** vont dans le dossier que tu as choisi.
+
+Supprimer ce dossier efface tes réglages et ton coffre : l'appli repart à neuf.
 Pour retirer l'appli elle-même, passe d'abord par « Désinstaller » (voir plus bas).
 
 ## Désinstaller
@@ -136,12 +182,21 @@ de `sauvegardes\versions\<version>\` à la place de ceux de l'appli.
 - **Droits** : l'appli se lance sans droits administrateur.
 - **Connexions sortantes** : `api.github.com` pour chercher une mise à jour (si
   la case est cochée), puis `github.com` et son serveur de fichiers pour la
-  télécharger, sur ton clic. Ajoute ici celles propres à l'appli, destination
-  par destination.
+  télécharger, sur ton clic. Propres à Aria Vault : le fournisseur DNS que tu as
+  choisi (preuve du certificat, adresse de ton domaine), Let's Encrypt (le
+  certificat), des résolveurs DNS publics (`1.1.1.1`, `9.9.9.9` et `8.8.8.8`, pour
+  lire l'adresse publiée par DuckDNS), et, si tu les actives, le relais de
+  notifications de Bitwarden et ton serveur d'e-mails. **Vaultwarden télécharge
+  aussi les icônes des sites de tes identifiants** (c'est son réglage par défaut,
+  que la 0.8.x gardait déjà). Aucune télémétrie.
 - **Secrets** : chiffrés avec la protection des données de Windows (DPAPI) pour
   ton compte, un fichier par secret dans `secrets\`. Une autre appli lancée sous
   ton compte Windows peut les déchiffrer : cette protection vise la copie du
-  dossier sur un autre compte ou un autre PC. Dis ici ce que l'appli garde.
+  dossier sur un autre compte ou un autre PC. L'appli garde ainsi les identifiants
+  de ton fournisseur DNS, la clé du push, le mot de passe de tes e-mails, la phrase
+  de tes sauvegardes et le certificat. Les sauvegardes et le fichier de réglages
+  `.ariavault` sont, eux, chiffrés par ta phrase de passe : sans elle, ils ne se
+  lisent pas, et personne ne peut la retrouver.
 
 Signature du code (code signing policy) : voir
 [docs/POLITIQUE-SIGNATURE.md](docs/POLITIQUE-SIGNATURE.md).
@@ -150,7 +205,16 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 
 ## Limites à connaître
 
-Ce que l'appli ne fait pas.
+- **Windows seulement**, et un seul coffre par PC.
+- **Réseau local ou VPN seulement** : le coffre n'est pas fait pour être exposé sur Internet, et aucun port n'est ouvert
+  sur ta box.
+- **HTTP/1.1 seulement** : le relais HTTPS n'offre pas HTTP/2 (la 0.8.x le faisait). Les applis Bitwarden n'en ont pas
+  besoin.
+- **Pas de sélecteur de dossier ni de fichier** : le dossier des sauvegardes, l'ancien dossier à importer et le fichier de
+  réglages se donnent par un chemin complet, que tu peux coller.
+- **La sauvegarde quotidienne** se fait toutes les 24 heures tant que l'appli tourne, pas à une heure fixe.
+- **Seules les adresses de réseau local sont publiées** chez ton fournisseur DNS (`192.168.x.x`, `10.x.x.x`,
+  `172.16` à `172.31.x.x`).
 
 Mises à jour : l'empreinte SHA-256 vérifie que le téléchargement est intact, pas
 d'où il vient. La provenance repose sur le compte GitHub de l'auteur, sur les
@@ -163,8 +227,13 @@ Projet personnel, sans audit de sécurité indépendant.
 
 ## Provenance des composants
 
-Section à garder seulement si l'appli embarque un composant tiers. Le détail
-est dans [LICENCES-TIERS.txt](LICENCES-TIERS.txt).
+Aria Vault embarque **Vaultwarden** (AGPL-3.0), compilé sans modification depuis son source officiel, et l'**interface web**
+de Bitwarden (GPL-3.0) compilée par le projet [bw_web_builds](https://github.com/dani-garcia/bw_web_builds). Leurs versions
+exactes sont dans les notes de chaque version, les sources exactes de Vaultwarden sont jointes à chaque version, et chaque
+composant est vérifié par son empreinte SHA-256 avant d'être utilisé. Le détail des licences est dans
+[LICENCES-TIERS.txt](LICENCES-TIERS.txt).
+
+Aria Vault n'est ni affilié ni approuvé par le projet Vaultwarden, ni par Bitwarden, Inc.
 
 ## Compiler soi-même
 
@@ -192,7 +261,17 @@ obtenu est le bon.
 ## Structure
 
 ```text
-appli/        l'exe Tauri : identité de l'appli et ses propres commandes, posées sur le socle partagé
+appli/        l'exe Tauri, posé sur le socle partagé
+  src/coffre/       le service du coffre (démarrage, surveillance) et les commandes de l'interface
+  src/moteur/       Vaultwarden : extraction vérifiée, environnement, processus enfant
+  src/reprise/      la reprise des données de la 0.8.x
+  src/releve/       la fermeture d'une 0.8.x encore lancée
+  src/dns/          les quatre fournisseurs DNS (preuve du certificat, enregistrement A)
+  src/certificat/   Let's Encrypt et le rangement du certificat
+  src/relais/       le relais HTTPS devant Vaultwarden
+  src/sauvegarde/   les sauvegardes et leur chiffrement
+  src/courriel/     l'e-mail de test
+  src/ipdyn/        la publication de l'adresse IP de ce PC
   capabilities/   ce que la fenêtre principale a le droit d'appeler, en plus de ce que le socle autorise
 interface/    l'interface en Svelte et TypeScript (pages, dialogues, composants)
 tools/        contrôles, version, zip de release

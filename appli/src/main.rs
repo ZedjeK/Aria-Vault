@@ -7,9 +7,7 @@
 
 mod certificat;
 mod coffre;
-mod commandes;
 mod courriel;
-mod disque;
 mod dns;
 mod eveil;
 mod ipdyn;
@@ -62,8 +60,6 @@ fn main() {
         Appli::new(
             tauri::generate_context!(),
             tauri::generate_handler![
-                commandes::mesurer_disque,
-                commandes::essayer_tache_longue,
                 coffre::commandes::etat_du_coffre,
                 coffre::commandes::fermer_l_ancienne_version,
                 coffre::commandes::reprendre_les_donnees,
