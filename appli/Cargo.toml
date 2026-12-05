@@ -20,6 +20,8 @@ tauri-build = { version = "2.7.6", features = [] }
 # Le certificat (src/certificat) : le client ACME, avec ring (comme le TLS du relais) et sans aws-lc-rs, qui demande
 # CMake et NASM sous Windows.
 instant-acme = { version = "0.8.6", default-features = false, features = ["ring", "hyper-rustls", "rcgen"] }
+# Le serveur d'e-mails (src/courriel) : le TLS de Windows (SChannel), celui de `ureq`, déjà dans l'exe.
+native-tls = { version = "0.2", default-features = false }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # Le socle partagé des applis Aria (décision 0007). Dans le dépôt modèle, par son chemin ; init.ps1 le remplace par
 # la dépendance git du dépôt modèle, épinglée par le tag de sa version.

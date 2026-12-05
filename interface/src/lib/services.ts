@@ -32,3 +32,39 @@ export function raisonDeLApplication(etat: EtatCoffre | null, aAppliquer: boolea
   if (!aAppliquer) return 'Aucun changement à appliquer.';
   return null;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Les e-mails
+// ---------------------------------------------------------------------------------------------------------------
+export const SERVEUR_GMAIL = 'smtp.gmail.com';
+
+/** Les sécurités du serveur d'e-mails, avec le port que chacune prend d'habitude. */
+export const SECURITES_SMTP = [
+  { id: 'starttls', nom: 'STARTTLS', port: 587 },
+  { id: 'force_tls', nom: 'TLS', port: 465 },
+  { id: 'off', nom: 'Aucune', port: 25 },
+] as const;
+
+export const nomDeLaSecurite = (id: string): string => SECURITES_SMTP.find((s) => s.id === id)?.nom ?? id;
+
+/** Le port que l'utilisateur voit quand il n'en a pas choisi : celui de la sécurité. */
+export const portParDefaut = (securite: string): number => SECURITES_SMTP.find((s) => s.id === securite)?.port ?? 587;
+
+/**
+ * Le port du formulaire quand l'utilisateur change de sécurité : il suit la sécurité tant qu'il est celui d'une
+ * sécurité (ou vide), et reste tel quel s'il l'a choisi lui-même.
+ */
+export function portApresChangementDeSecurite(portActuel: number, nouvelle: string): number {
+  const estUnPortHabituel = portActuel === 0 || SECURITES_SMTP.some((s) => s.port === portActuel);
+  return estUnPortHabituel ? portParDefaut(nouvelle) : portActuel;
+}
+
+/** Le port tapé dans le champ, en nombre ; 0 quand il est vide ou n'en est pas un (le Rust prend alors celui de la sécurité). */
+export function portSaisi(texte: string): number {
+  const n = Number(texte.trim());
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
+/** Le serveur tel qu'il s'affiche : `smtp.gmail.com:587 · STARTTLS`. */
+export const serveurAffiche = (smtp: { hote: string; port: number; securite: string }): string =>
+  `${smtp.hote}:${smtp.port} · ${nomDeLaSecurite(smtp.securite)}`;

@@ -59,6 +59,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "instant-acme",
+ "native-tls",
  "rcgen",
  "rustls",
  "serde",

@@ -18,6 +18,9 @@
     "allow-enregistrer-les-identifiants-dns",
     "allow-enregistrer-le-push",
     "allow-desactiver-le-push",
-    "allow-regler-un-interrupteur-du-coffre"
+    "allow-regler-un-interrupteur-du-coffre",
+    "allow-enregistrer-le-smtp",
+    "allow-desactiver-le-smtp",
+    "allow-tester-le-smtp"
   ]
 }

@@ -409,6 +409,8 @@ pub mod reel;
 pub mod reglages;
 #[cfg(windows)]
 pub mod services;
+#[cfg(windows)]
+pub mod smtp;
 
 #[cfg(test)]
 mod tests;

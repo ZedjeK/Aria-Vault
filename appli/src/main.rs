@@ -8,6 +8,7 @@
 mod certificat;
 mod coffre;
 mod commandes;
+mod courriel;
 mod disque;
 mod dns;
 mod eveil;
@@ -75,6 +76,9 @@ fn main() {
                 coffre::services::enregistrer_le_push,
                 coffre::services::desactiver_le_push,
                 coffre::services::regler_un_interrupteur_du_coffre,
+                coffre::smtp::enregistrer_le_smtp,
+                coffre::smtp::desactiver_le_smtp,
+                coffre::smtp::tester_le_smtp,
             ],
         )
         // Le service du coffre : son état, son démarrage, sa surveillance, son arrêt (voir `coffre::greffon`).

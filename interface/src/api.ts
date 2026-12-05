@@ -177,3 +177,30 @@ export const reglerUnInterrupteurDuCoffre = (interrupteur: Interrupteur, actif: 
 
 /** Redémarre Vaultwarden pour qu'il lise les réglages ; sans effet s'il ne tourne pas. */
 export const appliquerLesReglages = (): Promise<EtatCoffre> => invoke<EtatCoffre>('appliquer_les_reglages');
+
+// ---------------------------------------------------------------------------------------------------------------
+// Les e-mails (appli\src\coffre\smtp.rs). Le mot de passe n'est jamais renvoyé : on sait seulement qu'il y en a un.
+// ---------------------------------------------------------------------------------------------------------------
+/** La sécurité de la connexion au serveur d'e-mails. */
+export type SecuriteSmtp = 'starttls' | 'force_tls' | 'off';
+
+/** Ce que l'utilisateur saisit pour les e-mails ; un mot de passe vide garde celui qui est rangé. */
+export interface SaisieDuSmtp {
+  hote: string;
+  /** 0 : le port de la sécurité choisie. */
+  port: number;
+  securite: SecuriteSmtp;
+  utilisateur: string;
+  motDePasse: string;
+  de: string;
+}
+
+/** Range le serveur d'e-mails (mot de passe chiffré). Refus : `ErreursDeSaisie`. */
+export const enregistrerLeSmtp = (saisie: SaisieDuSmtp): Promise<Parametres> =>
+  invoke<Parametres>('enregistrer_le_smtp', { saisie });
+
+/** Désactive les e-mails et efface le mot de passe. */
+export const desactiverLeSmtp = (): Promise<Parametres> => invoke<Parametres>('desactiver_le_smtp');
+
+/** Envoie un e-mail de test avec les réglages rangés ; un destinataire vide, c'est l'adresse d'expédition. */
+export const testerLeSmtp = (destinataire: string): Promise<void> => invoke<void>('tester_le_smtp', { destinataire });

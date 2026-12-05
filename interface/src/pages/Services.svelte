@@ -1,7 +1,7 @@
 <!--
   Services : ce que Vaultwarden fait en plus de garder les mots de passe. Les inscriptions, les invitations et la
-  veille se règlent d'un clic ; la synchronisation instantanée se règle par un formulaire. Vaultwarden lit ces
-  réglages à son démarrage : le bouton orange le redémarre pour qu'il les applique.
+  veille se règlent d'un clic ; la synchronisation instantanée et les e-mails (Courriels.svelte) se règlent par un
+  formulaire. Vaultwarden lit ces réglages à son démarrage : le bouton orange le redémarre pour qu'il les applique.
 
   La clé d'installation du push est un secret : le Rust ne la renvoie jamais, ce champ n'est donc jamais prérempli, et
   ce qu'on y tape est effacé de la page dès que c'est rangé.
@@ -20,6 +20,7 @@
   } from '../api';
   import { erreursDeSaisie } from '../lib/coffre';
   import { REGIONS_DU_PUSH, nomDeLaRegion, raisonDeLApplication } from '../lib/services';
+  import Courriels from './Courriels.svelte';
 
   interface Props {
     reglages: ReglagesDuCoffre | null;
@@ -206,6 +207,8 @@
     rien après la reconnexion, vider les données de l’appli (ou la réinstaller) puis se reconnecter règle le problème.
   </p>
 </Panneau>
+
+<Courriels smtp={rangees?.smtp ?? null} occupe={enCours} {marquer} {signaler} {rafraichir} />
 
 <Panneau titre="Comptes">
   <label class="case">
