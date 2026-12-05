@@ -2,6 +2,7 @@
 // socle viennent du paquet aria-interface. Une commande ajoutée ici doit aussi l'être dans appli\build.rs et dans
 // appli\capabilities\principale.json.
 import { invoke } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
 /** Place libre et taille du disque, en octets. */
 export interface Espace {
@@ -13,3 +14,138 @@ export const mesurerDisque = (): Promise<Espace> => invoke<Espace>('mesurer_disq
 
 /** Exemple à retirer : une tâche de 10 secondes, pour vérifier la progression et l'annulation pendant la recette. */
 export const essayerTacheLongue = (): Promise<string> => invoke<string>('essayer_tache_longue');
+
+// ---------------------------------------------------------------------------------------------------------------
+// Le coffre (appli\src\coffre\commandes.rs et reglages.rs). Les types reprennent, champ pour champ, ce que le Rust
+// sérialise : `camelCase`, et un champ `etat` ou `quoi` pour distinguer les variantes d'une énumération.
+// ---------------------------------------------------------------------------------------------------------------
+/** Ce qui attend l'utilisateur avant que le coffre démarre. */
+export type Attente = { quoi: 'ancienneVersion'; version: string } | { quoi: 'reprise' };
+
+export type EtatMoteur =
+  | { etat: 'arrete' }
+  | { etat: 'actif'; pid: number; port: number }
+  | { etat: 'enEchec'; message: string };
+
+export type EtatRelais =
+  | { etat: 'arrete' }
+  | { etat: 'actif' }
+  /** Pas de certificat valable pour ce domaine : le coffre n'est joignable qu'en local. */
+  | { etat: 'sansCertificat' }
+  | { etat: 'enEchec'; message: string };
+
+/** Un certificat rangé ; les dates sont en secondes depuis 1970. */
+export interface InfoCertificat {
+  domaine: string;
+  debut: number;
+  fin: number;
+}
+
+/** Tout ce que l'interface montre du coffre, et l'opération en cours s'il y en a une. */
+export interface EtatCoffre {
+  attente: Attente | null;
+  moteur: EtatMoteur;
+  relais: EtatRelais;
+  certificat: InfoCertificat | null;
+  /** La prochaine tentative de renouvellement, après un échec (secondes depuis 1970). */
+  prochaineTentative: number | null;
+  /** Le dernier échec de renouvellement, ou les avertissements du dernier succès. */
+  certificatMessage: string | null;
+  operation: string | null;
+}
+
+/** Ce que la reprise des données de la 0.8.x a fait. */
+export interface BilanDeReprise {
+  ancien: string;
+  copie: string;
+  repris: string[];
+  nonRepris: string[];
+}
+
+export const etatDuCoffre = (): Promise<EtatCoffre> => invoke<EtatCoffre>('etat_du_coffre');
+
+/** Ferme une ancienne version encore lancée : à la demande de l'utilisateur, jamais de soi-même. */
+export const fermerLAncienneVersion = (): Promise<string> => invoke<string>('fermer_l_ancienne_version');
+
+/** Reprend les données de la 0.8.x : à la demande de l'utilisateur. Rien si la reprise était déjà faite. */
+export const reprendreLesDonnees = (): Promise<BilanDeReprise | null> =>
+  invoke<BilanDeReprise | null>('reprendre_les_donnees');
+
+export const demarrerLeCoffre = (): Promise<EtatCoffre> => invoke<EtatCoffre>('demarrer_le_coffre');
+
+export const arreterLeCoffre = (): Promise<EtatCoffre> => invoke<EtatCoffre>('arreter_le_coffre');
+
+/** Obtient un certificat. `cguAcceptees` : l'utilisateur a accepté l'accord d'abonné de Let's Encrypt. */
+export const obtenirLeCertificat = (cguAcceptees: boolean): Promise<EtatCoffre> =>
+  invoke<EtatCoffre>('obtenir_le_certificat', { cguAcceptees });
+
+/** L'état du coffre à chaque changement, y compris pendant une opération longue. */
+export const ecouterLeCoffre = (rappel: (etat: EtatCoffre) => void): Promise<UnlistenFn> =>
+  listen<EtatCoffre>('coffre-etat', (e) => rappel(e.payload));
+
+/** Les réglages propres au coffre, sans aucun secret. */
+export interface Parametres {
+  domaine: string;
+  fournisseur: string;
+  email: string;
+  inscriptions: boolean;
+  invitations: boolean;
+  ipAuto: boolean;
+  dossierSauvegarde: string;
+  sauvegardeAuto: boolean;
+  sauvegardesChiffrees: boolean;
+  derniereSauvegarde: string | null;
+  empecherVeille: boolean;
+  certificatDeTest: boolean;
+  push: { region: string; id: string } | null;
+  smtp: { hote: string; port: number; securite: string; utilisateur: string; de: string } | null;
+}
+
+export interface ReglagesDuCoffre {
+  parametres: Parametres;
+  /** Des identifiants du fournisseur DNS sont rangés, se relisent et sont valides pour le fournisseur réglé. */
+  identifiantsDnsValides: boolean;
+}
+
+/** Un champ à saisir pour un fournisseur DNS. */
+export interface ChampDuFournisseur {
+  cle: string;
+  libelle: string;
+  /** Un secret : le champ se saisit masqué. */
+  secret: boolean;
+  /** Les valeurs permises si la liste est fermée ; vide sinon. */
+  choix: string[];
+  defaut: string | null;
+}
+
+export interface Fournisseur {
+  id: string;
+  nom: string;
+  exemple: string;
+  /** Le domaine imposé par le fournisseur (`.duckdns.org`), s'il y en a un. */
+  suffixe: string | null;
+  champs: ChampDuFournisseur[];
+}
+
+export interface SaisieDuDomaine {
+  domaine: string;
+  fournisseur: string;
+  email: string;
+  certificatDeTest: boolean;
+}
+
+/** Les erreurs d'une saisie, par champ ; la clé `general` pour ce qui n'est pas d'un champ. */
+export type ErreursDeSaisie = Record<string, string>;
+
+export const listeDesFournisseurs = (): Promise<Fournisseur[]> => invoke<Fournisseur[]>('liste_des_fournisseurs');
+
+export const lireLesReglagesDuCoffre = (): Promise<ReglagesDuCoffre> =>
+  invoke<ReglagesDuCoffre>('lire_les_reglages_du_coffre');
+
+/** Range le domaine, le fournisseur, l'e-mail et le choix du certificat de test. Refus : `ErreursDeSaisie`. */
+export const enregistrerLeDomaine = (saisie: SaisieDuDomaine): Promise<Parametres> =>
+  invoke<Parametres>('enregistrer_le_domaine', { saisie });
+
+/** Range les identifiants du fournisseur DNS (chiffrés, jamais renvoyés). Refus : `ErreursDeSaisie`. */
+export const enregistrerLesIdentifiantsDns = (valeurs: Record<string, string>): Promise<void> =>
+  invoke<void>('enregistrer_les_identifiants_dns', { valeurs });

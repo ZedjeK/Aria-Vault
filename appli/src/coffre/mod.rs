@@ -405,6 +405,8 @@ pub mod commandes;
 pub mod greffon;
 #[cfg(windows)]
 pub mod reel;
+#[cfg(windows)]
+pub mod reglages;
 
 #[cfg(test)]
 mod tests;

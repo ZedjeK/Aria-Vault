@@ -11,16 +11,6 @@
 //! Les identifiants viennent de `secrets\dns-identifiants` : un objet JSON de texte dont les clés dépendent du
 //! fournisseur (voir [`Fournisseur::champs`]).
 
-// Pas encore lus : les noms, exemples et domaines imposés des fournisseurs, et la normalisation du domaine. La page des
-// réglages (PR suivante) les montre et les applique à ce que l'utilisateur saisit.
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "lus par la page des réglages, PR suivante : noms des fournisseurs, normalisation du domaine"
-    )
-)]
-
 mod cloudflare;
 mod desec;
 mod duckdns;
@@ -173,6 +163,11 @@ impl Identifiants {
     /// La valeur d'un champ ; vide s'il n'y en a pas (la validation l'a refusé avant).
     pub fn get(&self, cle: &str) -> &str {
         self.valeurs.get(cle).map_or("", String::as_str)
+    }
+
+    /// Les valeurs nettoyées, champ par champ : ce qu'on range dans `secrets\dns-identifiants`.
+    pub const fn valeurs(&self) -> &BTreeMap<String, String> {
+        &self.valeurs
     }
 }
 

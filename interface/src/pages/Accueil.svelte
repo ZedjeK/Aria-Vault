@@ -1,106 +1,185 @@
 <!--
-  Page d'exemple, à remplacer : une action de l'appli (le panneau accentué et son bouton orange, un seul par page) et
-  ce qu'elle produit, puis le dossier de données.
+  L'accueil : le chemin d'une requête, de l'appli Bitwarden jusqu'au coffre, et ce qui l'empêche s'il est coupé.
+  Le bouton orange démarre ou arrête le coffre. Fermer l'ancienne version (0.8.x) et reprendre ses données sont des
+  gestes que l'utilisateur accepte dans un dialogue : le coffre ne les fait jamais de lui-même.
 -->
 <script lang="ts">
+  import { ASavoir, Bouton, Dialogue, Panneau, messageErreur, type Identite } from 'aria-interface';
   import {
-    ASavoir,
-    Bouton,
-    Jauge,
-    Panneau,
-    SousOnglets,
-    TacheEnCours,
-    messageErreur,
-    octetsLisibles,
-    taches,
-    type Identite,
-  } from 'aria-interface';
-  import { essayerTacheLongue, mesurerDisque } from '../api';
+    arreterLeCoffre,
+    demarrerLeCoffre,
+    fermerLAncienneVersion,
+    reprendreLesDonnees,
+    type BilanDeReprise,
+    type EtatCoffre,
+    type Parametres,
+  } from '../api';
+  import {
+    actionPrincipale,
+    liensActifs,
+    noeudsDuFlux,
+    phraseDeLAttente,
+    resumeDeLEtat,
+    type Ton,
+  } from '../lib/coffre';
 
   interface Props {
     identite: Identite | null;
-    /** Part libre du disque, mesurée ; null tant que rien n'est mesuré. */
-    fraction: number | null;
-    mesure: string;
+    etat: EtatCoffre | null;
+    parametres: Parametres | null;
+    /** Les secondes depuis 1970, mises à jour toutes les minutes par l'appli. */
+    maintenant: number;
+    /** Pourquoi l'état n'a pas pu être lu, s'il ne l'a pas été. */
+    erreurDeLecture: string | null;
     signaler: (texte: string, erreur?: boolean) => void;
+    /** Relit l'état et les réglages, après un geste qui les change. */
+    rafraichir: () => Promise<void>;
   }
 
-  let { identite, fraction = $bindable(), mesure = $bindable(), signaler }: Props = $props();
+  let { identite, etat, parametres, maintenant, erreurDeLecture, signaler, rafraichir }: Props = $props();
 
-  const onglets = [
-    { id: 'apercu', titre: 'Aperçu' },
-    { id: 'dossier', titre: 'Dossier' },
-  ];
-  const commentaires: Record<string, string> = {
-    apercu: "Exemple à remplacer : une action de l'appli et ce qu'elle produit. Rien n'est modifié sans ton accord.",
-    dossier: "Tout ce que l'appli garde est dans ce dossier, et nulle part ailleurs.",
-  };
-  let onglet = $state('apercu');
+  let dialogue = $state<'fermer' | 'reprendre' | null>(null);
   let enCours = $state(false);
-  let essaiEnCours = $state(false);
-  /** Les tâches de l'essai, en cours ou finies depuis peu (le socle les garde affichées quelques secondes). */
-  const essais = $derived(Object.values(taches).filter((t) => t.libelle === 'Essai de tâche longue'));
+  let bilan = $state<BilanDeReprise | null>(null);
 
-  async function essayer() {
-    essaiEnCours = true;
-    try {
-      signaler(await essayerTacheLongue());
-    } catch (e) {
-      signaler(messageErreur(e), true);
-    } finally {
-      essaiEnCours = false;
-    }
-  }
+  const noeuds = $derived(noeudsDuFlux(etat, maintenant));
+  const liens = $derived(liensActifs(etat));
+  const action = $derived(actionPrincipale(etat, parametres?.domaine ?? ''));
 
-  async function mesurer() {
+  /** La couleur du point d'un nœud : celle de son ton. */
+  const couleur = (ton: Ton): string =>
+    ton === 'actif' ? 'var(--cyan)' : ton === 'attention' ? 'var(--orange)' : ton === 'information' ? 'var(--bleu)' : '#3a4d70';
+
+  /** Un geste du coffre : l'erreur va dans la ligne d'état, l'état est relu ensuite quoi qu'il arrive. */
+  async function faire(geste: () => Promise<unknown>) {
     enCours = true;
     try {
-      const espace = await mesurerDisque();
-      fraction = espace.total > 0 ? espace.libre / espace.total : 0;
-      mesure = `${octetsLisibles(espace.libre)} libres sur ${octetsLisibles(espace.total)}`;
-      signaler('Mesure faite, rien n’a été écrit.');
+      await geste();
     } catch (e) {
       signaler(messageErreur(e), true);
     } finally {
       enCours = false;
+      await rafraichir();
     }
+  }
+
+  const demarrerOuArreter = () =>
+    faire(async () => {
+      if (action.action === 'arreter') await arreterLeCoffre();
+      else await demarrerLeCoffre();
+    });
+
+  async function fermerLAncienne() {
+    dialogue = null;
+    await faire(async () => signaler(await fermerLAncienneVersion()));
+  }
+
+  async function reprendre() {
+    dialogue = null;
+    await faire(async () => {
+      bilan = await reprendreLesDonnees();
+      signaler(bilan === null ? 'La reprise avait déjà été faite.' : 'Données reprises. Rien n’a été modifié dans l’ancien dossier.');
+    });
   }
 </script>
 
 <h1>Accueil</h1>
-{#if identite}<p class="sous-titre">{identite.promesse}</p>{/if}
+{#if identite}<p class="sous-titre">Le chemin d’une requête, de ton téléphone jusqu’à ton coffre.</p>{/if}
 
-<SousOnglets {onglets} bind:actif={onglet} />
-<ASavoir>{commentaires[onglet]}</ASavoir>
+{#if erreurDeLecture}
+  <ASavoir>Impossible de lire l’état du coffre : {erreurDeLecture}</ASavoir>
+{/if}
 
-{#if onglet === 'apercu'}
-  <Panneau titre="Exemple d'action" accentue>
-    <p class="discret">
-      Le bouton orange mesure la place libre sur le disque de ton dossier de données. Lecture seule, rien n'est écrit.
-    </p>
-    <Jauge etiquette="Disque" {fraction} mesure={mesure || undefined} />
-    <div class="actions">
-      <Bouton genre="principal" desactive={enCours} onclick={mesurer}>Mesurer le disque</Bouton>
-    </div>
+{#if etat?.attente}
+  <Panneau titre="À faire avant de démarrer">
+    <p>{phraseDeLAttente(etat.attente)}</p>
+    {#if etat.attente.quoi === 'ancienneVersion'}
+      <p class="discret">
+        Elle tient le port du coffre et sa base de données. La fermer arrête aussi son Vaultwarden. Rien n’est fermé sans
+        ton accord.
+      </p>
+      <div class="actions">
+        <Bouton desactive={enCours} onclick={() => (dialogue = 'fermer')}>Fermer l’ancienne version…</Bouton>
+      </div>
+    {:else}
+      <p class="discret">
+        Tes réglages et tes secrets passent à cette version ; ton coffre n’est pas modifié, et une copie de sécurité est
+        faite d’abord. Rien n’est copié sans ton accord.
+      </p>
+      <div class="actions">
+        <Bouton desactive={enCours} onclick={() => (dialogue = 'reprendre')}>Reprendre mes données…</Bouton>
+      </div>
+    {/if}
   </Panneau>
+{/if}
 
-  <Panneau titre="Essai de tâche longue">
-    <p class="discret">
-      Exemple à retirer : dix secondes de travail, pour vérifier la progression, « Annuler » et une fenêtre qui reste
-      utilisable pendant ce temps. Rien n'est écrit, sauf une ligne au journal.
-    </p>
-    {#each essais as tache (tache.id)}
-      <TacheEnCours {tache} {signaler} />
+<Panneau titre="Coffre" accentue>
+  <div class="flux" role="group" aria-label="Le trajet d’une requête">
+    {#each noeuds as noeud, i (noeud.id)}
+      <div class="noeud">
+        <span class="point" style:color={couleur(noeud.ton)} style:background={couleur(noeud.ton)}></span>
+        <b>{noeud.titre}</b>
+        <span>{noeud.sous}</span>
+      </div>
+      {#if i < liens.length}
+        <div class="lien" class:actif={liens[i]} aria-hidden="true"></div>
+      {/if}
     {/each}
-    <div class="actions">
-      <Bouton desactive={essaiEnCours} onclick={essayer}>Lancer une tâche de 10 s</Bouton>
-    </div>
+  </div>
+  <!-- Ce qui attend l'utilisateur est déjà dit dans le panneau du dessus : pas de répétition. -->
+  {#if !etat?.attente}<p class="discret">{resumeDeLEtat(etat)}</p>{/if}
+  {#if action.raison}<p class="discret">{action.raison}</p>{/if}
+  {#if etat?.certificatMessage}<p class="discret">Certificat : {etat.certificatMessage}</p>{/if}
+  <div class="actions">
+    <Bouton genre="principal" desactive={action.desactive || enCours} onclick={demarrerOuArreter}>{action.libelle}</Bouton>
+  </div>
+</Panneau>
+
+{#if bilan}
+  <Panneau titre="Reprise des données">
+    <p class="discret">Copie de sécurité : <span class="code">{bilan.copie}</span></p>
+    {#if bilan.repris.length > 0}
+      <p>Repris :</p>
+      <ul>{#each bilan.repris as ligne (ligne)}<li>{ligne}</li>{/each}</ul>
+    {/if}
+    {#if bilan.nonRepris.length > 0}
+      <p>À faire de ton côté :</p>
+      <ul>{#each bilan.nonRepris as ligne (ligne)}<li>{ligne}</li>{/each}</ul>
+    {/if}
   </Panneau>
-{:else}
-  <Panneau titre="Dossier de données">
-    <p>Réglages, journal, sauvegardes, secrets chiffrés et cache de l'interface.</p>
-    {#if identite}<p class="code discret">{identite.dossier}</p>{/if}
-  </Panneau>
+{/if}
+
+{#if dialogue === 'fermer'}
+  <Dialogue titre="Fermer l’ancienne version" fermer={() => (dialogue = null)}>
+    <ASavoir>
+      Aria Vault va demander à l’ancienne version de se fermer proprement (jusqu’à 20 secondes). Si elle ne répond pas,
+      elle est arrêtée.
+    </ASavoir>
+    <p>Son Vaultwarden s’arrête avec elle : tes appareils n’atteindront plus le coffre le temps du démarrage de celui-ci.</p>
+    {#snippet pied()}
+      <Bouton genre="discret" onclick={() => (dialogue = null)}>Annuler</Bouton>
+      <Bouton genre="principal" onclick={fermerLAncienne}>Fermer l’ancienne version</Bouton>
+    {/snippet}
+  </Dialogue>
+{:else if dialogue === 'reprendre'}
+  <Dialogue titre="Reprendre mes données" fermer={() => (dialogue = null)}>
+    <ASavoir>
+      Une copie de ton coffre, de tes certificats et de ta configuration est faite dans le dossier de sauvegardes
+      <em>avant</em> toute écriture. Ton coffre n’est jamais modifié.
+    </ASavoir>
+    <p>
+      Tes réglages et tes secrets (jetons du fournisseur DNS, clés) sont repris et rechiffrés pour cette version. Ce qui ne
+      peut pas l’être te sera dit ensuite.
+    </p>
+    <p class="discret">
+      Pour revenir à l’ancienne version, il faudra remettre la copie de sécurité à la place du dossier des données : la
+      base de Vaultwarden peut avoir été mise à niveau entre-temps.
+    </p>
+    {#snippet pied()}
+      <Bouton genre="discret" onclick={() => (dialogue = null)}>Annuler</Bouton>
+      <Bouton genre="principal" onclick={reprendre}>Reprendre mes données</Bouton>
+    {/snippet}
+  </Dialogue>
 {/if}
 
 <style>
@@ -108,5 +187,74 @@
     display: flex;
     justify-content: flex-end;
     margin-top: 16px;
+  }
+
+  ul {
+    margin: 4px 0 10px;
+    padding-left: 20px;
+  }
+
+  /* Le schéma : quatre étapes reliées par trois liens, qui avancent quand une requête peut les traverser. */
+  .flux {
+    display: grid;
+    grid-template-columns: 1fr 40px 1fr 40px 1fr 40px 1fr;
+    align-items: center;
+    margin: 6px 0 14px;
+  }
+
+  .noeud {
+    position: relative;
+    padding: 14px 12px;
+    border: 1px solid var(--ligne);
+    background: var(--fond);
+    text-align: center;
+  }
+
+  .noeud b {
+    display: block;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--cyan);
+  }
+
+  .noeud span:not(.point) {
+    display: block;
+    font-size: 12px;
+    color: var(--texte-2);
+  }
+
+  .noeud .point {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    box-shadow: 0 0 6px currentColor;
+  }
+
+  .lien {
+    position: relative;
+    height: 2px;
+    overflow: hidden;
+    background: var(--ligne);
+  }
+
+  .lien.actif {
+    background: repeating-linear-gradient(90deg, var(--cyan) 0 8px, transparent 8px 16px);
+    animation: avance 0.7s linear infinite;
+  }
+
+  @keyframes avance {
+    to {
+      background-position: 16px 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lien.actif {
+      animation: none;
+    }
   }
 </style>

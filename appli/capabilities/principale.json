@@ -10,6 +10,10 @@
     "allow-reprendre-les-donnees",
     "allow-demarrer-le-coffre",
     "allow-arreter-le-coffre",
-    "allow-obtenir-le-certificat"
+    "allow-obtenir-le-certificat",
+    "allow-liste-des-fournisseurs",
+    "allow-lire-les-reglages-du-coffre",
+    "allow-enregistrer-le-domaine",
+    "allow-enregistrer-les-identifiants-dns"
   ]
 }
