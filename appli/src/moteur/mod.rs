@@ -71,11 +71,10 @@ pub enum Erreur {
     #[error("{0}")]
     Config(String),
 
-    /// Un autre programme écoute déjà sur le port local de Vaultwarden.
-    #[error(
-        "le port {0} est déjà utilisé sur 127.0.0.1 : un autre programme, ou une autre instance de Vaultwarden"
-    )]
-    PortOccupe(u16),
+    /// Un autre programme écoute déjà sur le port local de Vaultwarden. `par` finit la phrase : « par caddy (PID 1234) »,
+    /// ou « par un autre programme, ou une autre instance de Vaultwarden » quand Windows ne dit pas lequel.
+    #[error("le port {port} est déjà utilisé sur 127.0.0.1 {par}")]
+    PortOccupe { port: u16, par: String },
 
     /// Windows refuse de lancer Vaultwarden, ou son fichier de console ne peut pas être écrit.
     #[error("lancement de Vaultwarden : {0}")]

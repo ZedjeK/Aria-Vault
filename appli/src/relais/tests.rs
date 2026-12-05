@@ -690,10 +690,10 @@ async fn un_port_deja_pris_est_dit_clairement() {
         .err()
         .expect("le port est pris");
     assert!(
-        matches!(erreur, ErreurRelais::PortOccupe { port } if port == config.ecoute.port()),
+        matches!(erreur, ErreurRelais::PortOccupe { port, .. } if port == config.ecoute.port()),
         "{erreur}"
     );
-    assert!(erreur.to_string().contains("déjà pris"));
+    assert!(erreur.to_string().contains("déjà utilisé"));
 }
 
 #[tokio::test]

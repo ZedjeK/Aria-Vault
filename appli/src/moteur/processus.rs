@@ -16,6 +16,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::Erreur;
+use crate::occupant::{occupant_du_port, par_qui};
 
 /// Ce qu'il faut pour lancer Vaultwarden.
 pub struct Lancement<'a> {
@@ -139,7 +140,14 @@ fn derniere_ligne(console: &Path) -> String {
 pub fn port_libre(port: u16) -> Result<(), Erreur> {
     TcpListener::bind((Ipv4Addr::LOCALHOST, port))
         .map(drop)
-        .map_err(|_| Erreur::PortOccupe(port))
+        .map_err(|_| Erreur::PortOccupe {
+            port,
+            // Windows nomme le programme (une seconde ou deux) : seulement quand le port est pris.
+            par: par_qui(
+                occupant_du_port(port).as_deref(),
+                "par un autre programme, ou une autre instance de Vaultwarden",
+            ),
+        })
 }
 
 /// Vrai si Vaultwarden répond `200` à `GET /alive` sur `127.0.0.1:<port>`.
@@ -402,7 +410,7 @@ mod tests {
     fn un_port_pris_est_refuse_et_un_port_libre_passe() {
         let ecouteur = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = ecouteur.local_addr().unwrap().port();
-        assert!(matches!(port_libre(port), Err(Erreur::PortOccupe(p)) if p == port));
+        assert!(matches!(port_libre(port), Err(Erreur::PortOccupe { port: p, .. }) if p == port));
         drop(ecouteur);
         assert!(port_libre(port).is_ok());
     }

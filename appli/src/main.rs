@@ -12,6 +12,7 @@ mod dns;
 mod eveil;
 mod ipdyn;
 mod moteur;
+mod occupant;
 mod parametres;
 mod relais;
 mod releve;
