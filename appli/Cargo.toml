@@ -17,6 +17,9 @@ tauri-build = { version = "2.7.6", features = [] }
 [dependencies]
 # La reprise des données (src/reprise) : les secrets de la 0.8.x sont du base64 dans config.json. Déjà dans l'arbre
 # (tauri et le socle), sans la version SIMD qui demande de l'unsafe.
+# Le certificat (src/certificat) : le client ACME, avec ring (comme le TLS du relais) et sans aws-lc-rs, qui demande
+# CMake et NASM sous Windows.
+instant-acme = { version = "0.8.6", default-features = false, features = ["ring", "hyper-rustls", "rcgen"] }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # Le socle partagé des applis Aria (décision 0007). Dans le dépôt modèle, par son chemin ; init.ps1 le remplace par
 # la dépendance git du dépôt modèle, épinglée par le tag de sa version.
@@ -35,6 +38,7 @@ tauri = { version = "2.12.7", features = ["tray-icon"] }
 thiserror = "2.0.21"
 # Les requêtes aux fournisseurs DNS (src/dns) : le client HTTP du socle, avec SChannel et le proxy de Windows.
 ureq = { version = "3.5.2", default-features = false, features = ["native-tls", "win-system-proxy"] }
+tokio = { version = "1", default-features = false, features = ["rt", "time"] }
 
 [target.'cfg(windows)'.dependencies]
 # JobObjects, Security, Threading et Foundation : le job qui rattache Vaultwarden à l'exe (src/moteur/processus.rs).
@@ -49,8 +53,10 @@ windows = { version = "0.62.2", features = [
 ] }
 
 [dev-dependencies]
+rcgen = { version = "0.14.11", default-features = false, features = ["ring", "pem", "crypto"] }
 # Même version que le socle : des dossiers jetables pour les tests, jamais le vrai dossier de données.
 tempfile = "3.27.0"
+tokio = { version = "1", features = ["macros", "test-util", "rt", "time"] }
 
 [lints]
 workspace = true
