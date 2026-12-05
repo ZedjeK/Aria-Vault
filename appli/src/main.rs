@@ -11,6 +11,7 @@ mod disque;
 mod dns;
 mod moteur;
 mod parametres;
+mod relais;
 mod releve;
 mod reprise;
 mod vaultwarden;

@@ -114,6 +114,10 @@ pub fn construire(
     regles.insert("WEB_VAULT_ENABLED", "true".to_owned());
     regles.insert("ROCKET_ADDRESS", "127.0.0.1".to_owned());
     regles.insert("ROCKET_PORT", options.port.to_string());
+    // L'IP du client vient du relais HTTPS, qui écrase `X-Real-IP` ; Vaultwarden ne la croit que de lui. Sans cette
+    // règle, il l'accepte de toute adresse non publique (`IP_HEADER_TRUSTED_PROXIES=local`, son défaut).
+    regles.insert("IP_HEADER", "X-Real-IP".to_owned());
+    regles.insert("IP_HEADER_TRUSTED_PROXIES", "127.0.0.1".to_owned());
     regles.insert("DOMAIN", format!("https://{}", options.domaine));
     regles.insert("SIGNUPS_ALLOWED", options.inscriptions.to_string());
     regles.insert("INVITATIONS_ALLOWED", options.invitations.to_string());
@@ -249,6 +253,36 @@ mod tests {
         assert_eq!(valeur(&env, "WEB_VAULT_ENABLED").as_deref(), Some("true"));
         let journal = PathBuf::from("coffre").join("vaultwarden.log");
         assert_eq!(valeur(&env, "LOG_FILE").as_deref(), journal.to_str());
+    }
+
+    #[test]
+    fn vaultwarden_ne_croit_l_ip_du_client_que_du_relais() {
+        let env = construire_avec(&options(), vec![]);
+        assert_eq!(valeur(&env, "IP_HEADER").as_deref(), Some("X-Real-IP"));
+        assert_eq!(
+            valeur(&env, "IP_HEADER_TRUSTED_PROXIES").as_deref(),
+            Some("127.0.0.1")
+        );
+        // Une variable de la session de l'utilisateur ne peut ni relâcher la confiance ni changer l'en-tête.
+        let session = systeme(&[
+            ("IP_HEADER", "X-Forwarded-For"),
+            ("IP_HEADER_TRUSTED_PROXIES", "all"),
+            ("ip_header_trusted_proxies", "all"),
+        ]);
+        let env = construire_avec(&options(), session);
+        assert_eq!(valeur(&env, "IP_HEADER").as_deref(), Some("X-Real-IP"));
+        assert_eq!(
+            valeur(&env, "IP_HEADER_TRUSTED_PROXIES").as_deref(),
+            Some("127.0.0.1")
+        );
+        let confiance = env
+            .iter()
+            .filter(|(nom, _)| {
+                nom.to_string_lossy()
+                    .eq_ignore_ascii_case("IP_HEADER_TRUSTED_PROXIES")
+            })
+            .count();
+        assert_eq!(confiance, 1, "une seule valeur, la nôtre");
     }
 
     #[test]
