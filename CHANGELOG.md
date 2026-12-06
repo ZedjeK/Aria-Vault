@@ -3,6 +3,21 @@
 Un bloc par version, le plus récent en haut. Les notes complètes d'une version
 sont dans `docs/releases/`.
 
+## 0.9.1
+
+Correctif de la préversion 0.9.0, qui n'a jamais été proposée par les mises à jour : la 0.9.1 est la première version du
+nouveau socle livrée à tous. Les notes complètes sont dans `docs/releases/v0.9.1.md`.
+
+### Corrigé
+
+- La demande de certificat (et toute requête HTTPS vers le fournisseur DNS, dont la publication de l'adresse IP) fermait
+  l'appli sans message : le client HTTP des fournisseurs DNS n'avait pas de fournisseur TLS choisi. Il utilise
+  maintenant le TLS de Windows.
+
+### Modifié
+
+- Mises à jour mineures des outils qui construisent l'interface (Svelte, Vite, Vitest).
+
 ## 0.9.0
 
 Première version sur le socle des applis Aria (Rust, Tauri 2, Svelte 5). Les notes complètes sont dans
