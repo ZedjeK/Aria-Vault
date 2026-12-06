@@ -28,7 +28,7 @@ Interface web (web vault)
 == Bibliothèques Rust compilées dans Aria-Vault.exe ==
 
 [généré par tools\licences-rust.ps1 : ne pas modifier à la main]
-Cargo.lock (SHA-256, fins de ligne LF) : fd20ad6e1458fb577aa3e7a1ab2d7a1ec16236458a6c352e0f1b169741953065
+Cargo.lock (SHA-256, fins de ligne LF) : c8e38ca2074b9fe1081fe9f5203d4a0440d1117159f337cc3fd114accfc7e87c
 
 adler2 2.0.1
   Source  : https://github.com/oyvindln/adler2
@@ -45,7 +45,7 @@ alloc-stdlib 0.3.0
 anyhow 1.0.104
   Source  : https://github.com/dtolnay/anyhow
   Licence : MIT OR Apache-2.0
-aria-appli 0.9.0
+aria-appli 0.9.1
   Source  : https://crates.io/crates/aria-appli
   Licence : MIT
 aria-coeur 2.2.0
@@ -5452,7 +5452,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-MIT License, pour : aria-coeur 2.2.0, aria-appli 0.9.0, brotli-decompressor 6.3.2, dpi 0.1.2, rcgen 0.14.11, tauri-plugin-single-instance 2.5.5, webview2-com-macros 0.8.1, webview2-com-sys 0.39.1, webview2-com 0.39.1, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.60.2, windows-interface 0.59.3, windows-link 0.2.1, windows-numerics 0.3.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.61.2, windows-threading 0.2.1, windows-version 0.1.7, windows 0.62.2
+MIT License, pour : aria-coeur 2.2.0, aria-appli 0.9.1, brotli-decompressor 6.3.2, dpi 0.1.2, rcgen 0.14.11, tauri-plugin-single-instance 2.5.5, webview2-com-macros 0.8.1, webview2-com-sys 0.39.1, webview2-com 0.39.1, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.60.2, windows-interface 0.59.3, windows-link 0.2.1, windows-numerics 0.3.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.61.2, windows-threading 0.2.1, windows-version 0.1.7, windows 0.62.2
 
 MIT License
 
