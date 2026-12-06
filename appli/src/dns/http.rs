@@ -80,6 +80,13 @@ pub struct Ureq {
 impl Ureq {
     pub fn new() -> Self {
         let agent = ureq::Agent::config_builder()
+            // `ureq` est compilé avec `native-tls` seulement (voir `Cargo.toml`) : son fournisseur par défaut,
+            // `rustls`, n'y est pas, et une requête HTTPS fait alors paniquer l'appli.
+            .tls_config(
+                ureq::tls::TlsConfig::builder()
+                    .provider(ureq::tls::TlsProvider::NativeTls)
+                    .build(),
+            )
             .timeout_global(Some(DELAI))
             .timeout_connect(Some(DELAI_CONNEXION))
             // Un 4xx ou un 5xx est la réponse du fournisseur : on la lit.
@@ -264,6 +271,24 @@ mod tests {
             "{recu}"
         );
         assert!(recu.ends_with(r#"[{"a":1}]"#), "{recu}");
+    }
+
+    #[test]
+    fn une_requete_https_donne_une_erreur_et_ne_fait_pas_paniquer_l_appli() {
+        // `ureq` n'a que `native-tls` dans l'exe : sans fournisseur choisi, il cherche `rustls` et panique (la 0.9.0
+        // s'arrêtait ainsi à la première demande de certificat). Ici, un serveur qui accepte puis ferme, sans TLS.
+        let ecouteur = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = ecouteur.local_addr().unwrap().port();
+        let fil = thread::spawn(move || drop(ecouteur.accept()));
+        let requete = Requete {
+            methode: Methode::Get,
+            url: format!("https://127.0.0.1:{port}/"),
+            entetes: Vec::new(),
+            corps: None,
+        };
+        let erreur = Ureq::new().envoyer(&requete).unwrap_err();
+        assert_eq!(erreur, ErreurHttp::Connexion);
+        fil.join().unwrap();
     }
 
     #[test]
