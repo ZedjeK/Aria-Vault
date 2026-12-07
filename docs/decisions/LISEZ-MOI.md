@@ -27,3 +27,5 @@ Une décision ne se réécrit pas : une nouvelle page la remplace, et l'ancienne
 | [0011](0011-modules-par-windows.md) | Les modules en option passent par Windows, sans greffon Tauri |
 | [0012](0012-sauvegarde-hors-du-pc.md) | Sauvegarde hors du PC par un export chiffré, à la main |
 | [0013](0013-fin-de-vie-d-une-appli.md) | La fin de vie d'une appli passe par une version d'adieu |
+| [0014](0014-versions-d-essai.md) | Les versions d'essai (`X.Y.Z-essai.N`), publiées en préversion |
+| [0015](0015-sobriete.md) | La sobriété : rien ne travaille pour l'affichage fenêtre cachée, mesurer avant de régler |

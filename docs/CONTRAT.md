@@ -116,6 +116,21 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
 - **Tâches longues** : une opération qui peut durer montre sa progression, s'annule, et ne fige jamais la fenêtre.
   Son état apparaît dans les pastilles du haut de la page, et dans l'icône de notification si l'appli en a une.
 
+### Sobriété
+
+Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne regarde (décision 0015).
+
+- **Fenêtre cachée** : ce qui ne sert qu'à l'affichage (animation, interrogation, rendu) s'arrête, dans l'interface
+  comme dans le cœur. Les tâches demandées par l'utilisateur, et le métier d'une appli qui travaille en arrière-plan,
+  continuent. L'arrêt se vérifie sur l'exe (recette, « Budget »), il ne se suppose pas.
+- **Événements plutôt que boucle** : l'appli s'abonne à la source (fichier, réseau, fenêtre) au lieu de la relire à
+  intervalle fixe. Une relecture périodique ne sert que si la source n'annonce rien, à l'intervalle le plus long qui
+  suffit. Un flux dense vers l'interface passe par un canal (`Channel` de Tauri), pas par une rafale d'événements.
+- **Écritures groupées** : une donnée qui change sans cesse ne s'écrit pas à chaque changement.
+- **Un réglage de performance** se mesure avant et après, un à la fois, sur une charge réaliste. Un gain non mesuré ne
+  se livre pas.
+- **README** : « léger » ou « rapide » ne s'écrit qu'avec la mesure à l'appui (principe 4).
+
 ### Installation et mises à jour
 
 - **Installation** (décision 0008) :
@@ -140,7 +155,10 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
     README et les notes de chaque version le disent en toutes lettres (« décompresse d'abord le zip »).
 - **Mises à jour** : lire `releases/latest` du dépôt de l'appli, proposer, ne télécharger que depuis cette release
   sur `github.com` en HTTPS, vérifier la taille (plafonnée) et le SHA-256, plafonner aussi la taille décompressée,
-  garder l'ancienne version, ne rien installer sans accord. Elles remplacent l'exe dans `programme\`. L'empreinte
+  garder l'ancienne version, ne rien installer sans accord. Une version d'essai (`X.Y.Z-essai.N`) se voit proposer la
+  version publiée qu'elle prépare, et jamais une autre version d'essai. Une appli occupée (une partie, un calcul) peut
+  refuser de se mettre à jour : le socle lui demande avant le téléchargement, puis juste avant d'installer
+  (`Appli::empecher_mise_a_jour`), et le dialogue montre sa raison. Elles remplacent l'exe dans `programme\`. L'empreinte
   prouve que le téléchargement est intact, pas d'où il vient : la provenance repose sur le compte de l'auteur, les
   releases immuables et l'attestation jointe, et le README le dit dans « Limites à connaître ».
 - **Désinstallation** : un bouton « Désinstaller » dans les Paramètres retire tout ce que l'appli a écrit hors de
@@ -166,7 +184,7 @@ dans `socle/LISEZ-MOI.md` du dépôt modèle.
 | Partage de la carte graphique | l'appli qui charge un modèle déclare ce qu'elle occupe dans le dossier commun, et avertit quand une autre appli occupe déjà la mémoire vidéo |
 | Notifications | notifications de Windows, désactivables dans les réglages (`notifications`) ; une notification par événement que l'utilisateur doit voir, jamais pour attirer l'attention, et aucune quand la fenêtre est devant ; sans son ; un clic ramène la fenêtre ; l'inscription auprès de Windows (`HKCU\Software\Classes\AppUserModelId\Aria.<Nom>`) est retirée à la désinstallation |
 | Raccourcis clavier globaux | déclarés par l'appli, modifiables et désactivables dans les Paramètres (`raccourcis` dans `reglages.json`) ; avec Ctrl, Alt ou Win, jamais une touche de frappe seule ; un conflit avec un autre programme ou dans l'appli est signalé, jamais forcé ; rien ne reste dans Windows une fois l'appli fermée |
-| Fichiers et dossiers | fenêtres « Ouvrir », « Enregistrer » et « Choisir un dossier » de Windows, glisser-déposer ; l'appli ne lit ou n'écrit un fichier de l'utilisateur que s'il l'a désigné (fenêtre, dépôt, ouverture depuis l'Explorateur) ; un fichier réécrit est copié avant dans `sauvegardes\` ; une association de type de fichier seulement avec accord, dans `HKCU\Software\Classes`, jamais à la place d'une autre appli, retirée à la désinstallation |
+| Fichiers et dossiers | fenêtres « Ouvrir », « Enregistrer » et « Choisir un dossier » de Windows, glisser-déposer ; l'appli ne lit ou n'écrit un fichier de l'utilisateur que s'il l'a désigné (fenêtre, dépôt, ouverture depuis l'Explorateur) ; un fichier réécrit est copié avant dans `sauvegardes\` ; une appli qui réécrit souvent le même fichier (un éditeur) peut ne garder que ses copies les plus récentes, et sa fiche dit combien : c'est la seule suppression de copies ; une association de type de fichier seulement avec accord, dans `HKCU\Software\Classes`, jamais à la place d'une autre appli, retirée à la désinstallation |
 | Échanges entre applis | sur la boucle locale seulement, avec un jeton (voir « Service local ») ; port fixe noté dans `docs/PORTS.md`, port libre s'il est pris ; port et jeton annoncés dans `%USERPROFILE%\.Aria\echanges\<Nom>.json`, retirés à la fermeture ; `POST` seulement, aucun `Origin` accepté ; en lecture par défaut ; une action qui modifie passe par l'accord de l'utilisateur dans l'appli, refusée sans réponse en une minute, et notée au journal |
 | Droits administrateur | seulement si la fiche le dit, et pour la seule opération qui l'exige (voir « Réseau et droits ») : une opération déclarée dans le code, nommée dans la fiche, lancée seule par une copie élevée de l'exe après l'accord de Windows (UAC) ; aucune élévation si l'exe a changé depuis le lancement ou si un `.dll` est posé à côté ; chaque essai est noté au journal |
 
@@ -243,6 +261,9 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 
 - **Il dit ce que fait l'appli.** Zone principale seulement, jamais sous le menu latéral ; panneaux opaques ; couleurs
   de la palette ; éléments tirés au hasard à chaque passage. Le fond de chaque appli est décrit dans sa fiche projet.
+- **Motif** : l'appli le donne à la fenêtre du socle (prop `motif` de `Fenetre`, type `MotifFond`) : une fonction qui
+  dessine un élément à un instant donné. Sans lui, des points traversent la zone. Les règles du fond (coupé, en pause,
+  vitesse, nombre d'éléments, tirage au hasard) restent celles du socle, les mêmes pour tous les motifs.
 - **Réglages obligatoires**, enregistrés dans `reglages.json` : `fond.actif`, `fond.vitesse` (lente, normale,
   rapide), `fond.minimum` et `fond.maximum`.
 - **En pause** quand la fenêtre est cachée, **image fixe** si Windows demande moins d'animations.
@@ -251,8 +272,16 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 
 - **Référence** : le paquet `aria-interface` du socle (`socle/interface/` dans le dépôt modèle). Une forme ou une
   disposition nouvelle part de ce qu'il a déjà posé, et y entre si une deuxième appli en a besoin.
-- **Fenêtre** : sans cadre de Windows ; la barre de titre est celle de l'appli (bande à attraper pour déplacer la
-  fenêtre, réduire, agrandir et fermer seuls en haut à droite).
+- **Fenêtre** : sans cadre de Windows ; la barre de titre est celle de l'appli. Toute la bande du haut attrape la
+  fenêtre pour la déplacer, sur toute la largeur : barre de titre (chemin et pastilles compris) et bloc du logo en
+  haut du menu latéral ; un double clic l'agrandit. Seuls les boutons réduire, agrandir et fermer, en haut à droite,
+  restent à part.
+- **Taille** : de la plus petite fenêtre (900 × 600) au plein écran, rien ne déborde sur le côté et rien ne se casse :
+  le chemin et chaque pastille de la barre de titre tiennent sur une ligne (fenêtre étroite, le détail des pastilles
+  passe dans leur infobulle), le texte d'une case reste à côté d'elle, les boutons d'une même ligne restent alignés, la
+  phrase d'un bandeau se replie au lieu d'être coupée. Au-delà de 1100 px, les pages restent centrées à cette largeur, sauf une page de travail que
+  l'appli déclare large (un éditeur et son aperçu côte à côte), qui va jusqu'à 1760 px.
+  `npm run rendu`, dans `socle/interface`, le vérifie à cinq tailles, de 900 × 600 à 2560 × 1440.
 - **Menu latéral**, à gauche, opaque : le logo de la famille (A néon, élément orange de l'appli), ARIA et le nom de
   l'appli en orange ; les pages groupées en familles, chaque famille titrée en cyan avec un filet ; l'entrée active
   marquée d'une barre cyan à gauche ; pour une appli en arrière-plan, « Quitter » en rouge sous un filet ; la version
@@ -331,12 +360,13 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 | `.\build.ps1` | compile (sortie dans `.work\sortie\`) |
 | `.\tools\tester.ps1` | teste |
 | `.\tools\version.ps1` | affiche la version |
-| `.\tools\verifier-release.ps1 -Tag vX.Y.Z` | vérifie, avant le tag, les notes, la fiche et les licences |
+| `.\tools\verifier-release.ps1 -Tag vX.Y.Z` | vérifie, avant le tag, les notes, la fiche et les licences (`vX.Y.Z-essai.N` pour une version d'essai) |
 | `.\tools\proteger-depot.ps1` | pose et relit les protections GitHub du dépôt |
 
 - Les deux premiers **se lancent avant tout commit**.
 - `tools\empaqueter.ps1` écrit `fichiers.txt` dans le zip : la liste exacte de ce que livre la version.
-- La version vit à un seul endroit ; le tag `vX.Y.Z` doit lui correspondre.
+- La version vit à un seul endroit ; le tag `vX.Y.Z` doit lui correspondre. Elle est `X.Y.Z`, ou `X.Y.Z-essai.N` pour
+  une version d'essai (décision 0014).
 - Le job de CI s'appelle `tests` et **ne se renomme jamais** : le ruleset l'exige.
 - **À tenir à jour** : `README.md`, `docs/FICHE.md`, `LICENCES-TIERS.txt`, `CHANGELOG.md`, `docs/releases/<tag>.md`.
 - **Dépendances Rust** : `cargo deny` (`deny.toml`) passe à chaque test : licences d'une liste explicite, aucune
@@ -364,6 +394,7 @@ voici ce que toute appli y ajoute.
 | Essai à blanc | `gh workflow run Release --ref main` : build, zip et contrôle des notes, sans publication |
 | Zip | contient `fichiers.txt`, la liste exacte que copient l'installation et les mises à jour |
 | Tags `v*` | verrouillés par un ruleset ; un tag poussé par erreur suit le retour arrière décrit dans [CONTRIBUTING.md](../CONTRIBUTING.md) |
+| Version d'essai | `X.Y.Z-essai.N`, tag `vX.Y.Z-essai.N` (décision 0014) : mêmes notes (`docs/releases/vX.Y.Z-essai.N.md`) et mêmes contrôles ; `release.yml` la crée en brouillon **et en préversion**, jamais « latest ». Elle se télécharge à la main : aucune version publiée ne la reçoit en mise à jour |
 | Publication | annonce la version à tous les utilisateurs (l'appli lit `releases/latest`) : une prerelease d'abord pour tester sans prévenir |
 | Protections du dépôt | posées et relues par `.\tools\proteger-depot.ps1`, qui garde un état d'avant daté |
 

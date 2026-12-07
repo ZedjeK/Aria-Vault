@@ -30,11 +30,29 @@ virtuelle.
   Accueil, « Lancer une tâche de 10 s », changer de page pendant qu'elle tourne, revenir, « Annuler » ; le Journal
   dit à quel pas elle s'est arrêtée.
 
+## Budget
+
+Les valeurs de la ligne « Budget » de la fiche projet, relevées sur la prerelease. La taille de l'exe vient déjà de
+`BUILDINFO.txt`.
+
+- [ ] Mémoire au repos : l'appli lancée, sur l'Accueil, sans tâche en cours et sans y toucher pendant deux minutes ; la
+  mémoire de l'appli, processus WebView2 compris, relevée dans le Gestionnaire des tâches, est sous le budget de la
+  fiche.
+- [ ] Délai d'ouverture : du double clic sur l'exe à la fenêtre utilisable (l'Accueil affiché, un clic qui répond),
+  sur trois lancements ; le plus lent est sous le budget de la fiche.
+- [ ] Fenêtre cachée : fond animé actif, la fenêtre réduite puis, pour une appli en arrière-plan, fermée vers la zone
+  de notification ; sans tâche en cours, le processeur utilisé par l'appli, processus WebView2 compris, retombe près de
+  zéro dans le Gestionnaire des tâches, sauf métier d'arrière-plan annoncé par la fiche.
+
 ## Mise à jour
 
 - [ ] Depuis la version courante précédente, réellement installée : la mise à jour est proposée, s'installe et
   garde l'ancienne version dans `sauvegardes\versions\`.
 - [ ] Réglages, journal et secrets sont retrouvés après la mise à jour.
+- [ ] Une version d'essai (`X.Y.Z-essai.N`) se voit proposer la version publiée `X.Y.Z`, et aucune version publiée ne
+  se voit proposer une version d'essai.
+- [ ] Pour une appli qui refuse la mise à jour quand elle est occupée (`Appli::empecher_mise_a_jour`) : pendant ce qui
+  l'occupe, « Installer la mise à jour » montre sa raison et rien ne change ; une fois fini, la mise à jour s'installe.
 - [ ] Pour la première version sur le socle : les données de l'ancienne version sont reprises, l'ancien dossier
   n'a pas changé, et ce qui n'a pas pu être repris est dit.
 
@@ -64,6 +82,13 @@ Seulement ceux que l'appli active (fiche projet, « Modules en option »).
   Journal note chaque essai.
 - [ ] **Échanges** : une lecture répond sans accord ; une action ouvre le dialogue, « Refuser » et une minute sans
   réponse refusent ; le port pris au lancement donne un port libre annoncé ; l'annonce disparaît à la fermeture.
+
+## Fenêtre
+
+- [ ] La fenêtre se déplace en l'attrapant n'importe où dans la bande du haut, chemin, pastilles et logo du menu
+  compris ; un double clic l'agrandit, un autre la rend à sa taille.
+- [ ] Réduite au plus petit (900 × 600) puis en plein écran : rien ne déborde, aucune case n'est séparée de son texte,
+  aucune rangée de boutons ne se casse, sur l'Accueil, le Journal et les Paramètres.
 
 ## Accessibilité
 
