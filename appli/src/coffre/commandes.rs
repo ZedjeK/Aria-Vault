@@ -15,7 +15,7 @@
 use std::sync::Mutex as VerrouStd;
 use std::time::Duration;
 
-use aria_coeur::fenetre::{FENETRE, taches};
+use aria_coeur::fenetre::{FENETRE, icone, taches};
 use aria_coeur::reprise::Bilan;
 use aria_coeur::secrets::Dpapi;
 use aria_coeur::{Dossier, Reglages, journal};
@@ -25,7 +25,8 @@ use tokio::sync::Mutex;
 
 use super::reel::heritage::dossier_de_l_ancienne;
 use super::reel::{CoffreReel, accepter_l_accord_d_abonne, coffre_reel};
-use super::{ErreurCoffre, EtatCoffre, EtatMoteur};
+use super::{ErreurCoffre, EtatCoffre, EtatMoteur, presence};
+use crate::dns::Fournisseur;
 use crate::parametres::Parametres;
 use crate::releve::systeme_windows::SystemeWindows;
 use crate::releve::{self, Delais};
@@ -123,7 +124,33 @@ impl ServiceCoffre {
     pub fn diffuser(&self, app: &AppHandle) {
         // Aucune fenêtre ouverte (appli rangée dans la zone de notification) : l'événement n'a pas de destinataire.
         let _ = app.emit_to(FENETRE, EVENEMENT, self.apercu());
+        self.montrer_sur_l_icone(app);
     }
+
+    /// L'icône de notification dit où en est le coffre. Seuls « actif » et « à regarder » sont posés ici : les tâches
+    /// en cours et les mises à jour viennent du socle.
+    fn montrer_sur_l_icone(&self, app: &AppHandle) {
+        let presence = presence::du_coffre(&self.apercu().etat);
+        icone::changer(app, |etat| {
+            etat.actif = presence.actif;
+            etat.attention = presence.attention;
+        });
+    }
+}
+
+/// Ouvre le coffre dans le navigateur : à son adresse HTTPS quand le relais sert, sinon sur ce PC.
+#[tauri::command]
+pub fn ouvrir_le_coffre(service: State<'_, ServiceCoffre>) -> Result<(), String> {
+    let parametres: Parametres = Reglages::charger(service.dossier()).de_l_appli();
+    // Un fournisseur inconnu ne bloque pas : l'adresse de ce PC reste ouvrable.
+    let fournisseur = Fournisseur::depuis_id(&parametres.fournisseur).unwrap_or(Fournisseur::DuckDns);
+    let adresse = presence::adresse(&service.apercu().etat, fournisseur, &parametres.domaine)?;
+    // L'Explorateur confie l'adresse au navigateur par défaut, sans passer par un interpréteur de commandes.
+    std::process::Command::new("explorer")
+        .arg(&adresse)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("le navigateur ne s'est pas ouvert : {e}"))
 }
 
 /// Un refus du service qui n'est pas une panne : l'ancienne version ou la reprise attendent l'utilisateur. L'état le

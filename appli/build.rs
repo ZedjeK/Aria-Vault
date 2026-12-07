@@ -19,6 +19,7 @@ const COMMANDES_APPLI: &[&str] = &[
     "arreter_le_coffre",
     "appliquer_les_reglages",
     "obtenir_le_certificat",
+    "ouvrir_le_coffre",
     // Les réglages du coffre (src/coffre/reglages.rs).
     "liste_des_fournisseurs",
     "lire_les_reglages_du_coffre",

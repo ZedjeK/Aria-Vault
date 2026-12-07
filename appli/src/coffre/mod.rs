@@ -407,6 +407,8 @@ pub mod export;
 pub mod greffon;
 #[cfg(windows)]
 pub mod ip;
+
+pub mod presence;
 #[cfg(windows)]
 pub mod reel;
 #[cfg(windows)]

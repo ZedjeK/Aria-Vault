@@ -68,6 +68,7 @@ fn main() {
                 coffre::commandes::arreter_le_coffre,
                 coffre::commandes::appliquer_les_reglages,
                 coffre::commandes::obtenir_le_certificat,
+                coffre::commandes::ouvrir_le_coffre,
                 coffre::reglages::liste_des_fournisseurs,
                 coffre::reglages::lire_les_reglages_du_coffre,
                 coffre::reglages::enregistrer_le_domaine,

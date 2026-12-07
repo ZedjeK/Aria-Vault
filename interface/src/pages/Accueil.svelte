@@ -10,6 +10,7 @@
     arreterLeCoffre,
     demarrerLeCoffre,
     fermerLAncienneVersion,
+    ouvrirLeCoffre,
     reprendreLesDonnees,
     type BilanDeReprise,
     type EtatCoffre,
@@ -77,6 +78,15 @@
     } finally {
       enCours = false;
       await rafraichir();
+    }
+  }
+
+  /** Le coffre dans le navigateur : l'appli choisit l'adresse (HTTPS si le relais sert, ce PC sinon). */
+  async function ouvrir() {
+    try {
+      await ouvrirLeCoffre();
+    } catch (e) {
+      signaler(messageErreur(e), true);
     }
   }
 
@@ -148,6 +158,7 @@
   {#if action.raison}<p class="discret">{action.raison}</p>{/if}
   {#if etat?.certificatMessage}<p class="discret">Certificat : {etat.certificatMessage}</p>{/if}
   <div class="actions">
+    <Bouton desactive={etat?.moteur.etat !== 'actif'} onclick={ouvrir}>Ouvrir le coffre</Bouton>
     <Bouton genre="principal" desactive={action.desactive || enCours} onclick={demarrerOuArreter}>{action.libelle}</Bouton>
   </div>
 </Panneau>
@@ -219,7 +230,9 @@
 <style>
   .actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
+    gap: 10px;
     margin-top: 16px;
   }
 

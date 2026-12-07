@@ -64,6 +64,9 @@ export const demarrerLeCoffre = (): Promise<EtatCoffre> => invoke<EtatCoffre>('d
 
 export const arreterLeCoffre = (): Promise<EtatCoffre> => invoke<EtatCoffre>('arreter_le_coffre');
 
+/** Ouvre le coffre dans le navigateur par défaut. */
+export const ouvrirLeCoffre = (): Promise<void> => invoke<void>('ouvrir_le_coffre');
+
 /** Obtient un certificat. `cguAcceptees` : l'utilisateur a accepté l'accord d'abonné de Let's Encrypt. */
 export const obtenirLeCertificat = (cguAcceptees: boolean): Promise<EtatCoffre> =>
   invoke<EtatCoffre>('obtenir_le_certificat', { cguAcceptees });
