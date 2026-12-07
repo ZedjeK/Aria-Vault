@@ -73,29 +73,29 @@ describe('etatDuCertificat', () => {
 });
 
 describe('pastillesDuCoffre', () => {
-  it('montre trois pastilles au repos, sans rien inventer avant la lecture', () => {
+  it('montre deux pastilles au repos, sans rien inventer avant la lecture', () => {
     const avant = pastillesDuCoffre(null, MAINTENANT);
-    expect(avant.map((p) => p.nom)).toEqual(['Vaultwarden', 'Relais HTTPS', 'Certificat']);
+    expect(avant.map((p) => p.nom)).toEqual(['Coffre', 'HTTPS']);
     expect(avant.every((p) => p.ton === 'repos' && p.detail === 'à lire')).toBe(true);
     const repos = pastillesDuCoffre(etat(), MAINTENANT);
-    expect(repos[0]).toEqual({ nom: 'Vaultwarden', detail: 'arrêté', ton: 'repos' });
-    expect(repos[1]).toEqual({ nom: 'Relais HTTPS', detail: 'arrêté', ton: 'repos' });
+    expect(repos[0]).toEqual({ nom: 'Coffre', detail: 'arrêté', ton: 'repos' });
+    expect(repos[1]).toEqual({ nom: 'HTTPS', detail: 'arrêté', ton: 'repos' });
   });
 
   it('montre un coffre qui sert', () => {
     const p = pastillesDuCoffre(enMarche(), MAINTENANT);
-    expect(p[0]).toEqual({ nom: 'Vaultwarden', detail: 'port 8000', ton: 'actif' });
-    expect(p[1]).toEqual({ nom: 'Relais HTTPS', detail: ':443', ton: 'actif' });
-    expect(p[2]).toEqual({ nom: 'Certificat', detail: '60 jours', ton: 'actif' });
+    expect(p[0]).toEqual({ nom: 'Coffre', detail: 'port 8000', ton: 'actif' });
+    expect(p[1]).toEqual({ nom: 'HTTPS', detail: '60 jours', ton: 'actif' });
+    expect(p).toHaveLength(2);
   });
 
   it('met en attention ce qui ne va pas, sans le cacher sous « arrêté »', () => {
     const echec = etat({ moteur: { etat: 'enEchec', message: 'port pris' }, relais: { etat: 'enEchec', message: 'x' } });
     const p = pastillesDuCoffre(echec, MAINTENANT);
-    expect(p[0]).toEqual({ nom: 'Vaultwarden', detail: 'en échec', ton: 'attention' });
-    expect(p[1]).toEqual({ nom: 'Relais HTTPS', detail: 'en échec', ton: 'attention' });
+    expect(p[0]).toEqual({ nom: 'Coffre', detail: 'en échec', ton: 'attention' });
+    expect(p[1]).toEqual({ nom: 'HTTPS', detail: 'en échec', ton: 'attention' });
     const sans = pastillesDuCoffre(etat({ moteur: { etat: 'actif', pid: 1, port: 8000 }, relais: { etat: 'sansCertificat' } }), MAINTENANT);
-    expect(sans[1]).toEqual({ nom: 'Relais HTTPS', detail: 'sans certificat', ton: 'attention' });
+    expect(sans[1]).toEqual({ nom: 'HTTPS', detail: 'sans certificat', ton: 'attention' });
   });
 });
 
