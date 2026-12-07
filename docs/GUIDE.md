@@ -18,10 +18,18 @@ Si Windows affiche « Windows a protégé votre ordinateur », l'exe n'est pas e
 complémentaires », puis « Exécuter quand même ». L'empreinte du zip (`Get-FileHash`) doit être celle du fichier
 `.sha256` publié avec la version.
 
+## La fenêtre
+
+Pour la déplacer, attrape-la n'importe où en haut : la barre du titre, ses pastilles ou le logo en haut du menu ; un
+double clic l'agrandit ou la rend à sa taille. Elle se réduit jusqu'à 900 × 600 et reste lisible jusqu'au plein
+écran ; en fenêtre étroite, le détail des pastilles s'affiche en passant la souris dessus.
+
 ## Mettre à jour
 
 Au lancement, l'appli regarde s'il existe une nouvelle version, si la case des Paramètres le permet. Un bandeau le dit ;
-rien ne s'installe sans ton clic. La version remplacée est gardée dans `sauvegardes\versions\`.
+rien ne s'installe sans ton clic. La version remplacée est gardée dans `sauvegardes\versions\`. Une version d'essai
+(son numéro finit par `-essai.N`) ne te propose que la version publiée qui la remplace. Si l'appli est occupée (une
+partie, un calcul en cours), elle refuse de s'installer et te dit pourquoi : réessaie une fois qu'elle a fini.
 
 ## Où sont tes données
 

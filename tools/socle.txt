@@ -27,6 +27,8 @@ docs/decisions/0010-windows-x64-seul.md
 docs/decisions/0011-modules-par-windows.md
 docs/decisions/0012-sauvegarde-hors-du-pc.md
 docs/decisions/0013-fin-de-vie-d-une-appli.md
+docs/decisions/0014-versions-d-essai.md
+docs/decisions/0015-sobriete.md
 docs/decisions/LISEZ-MOI.md
 docs/releases/LISEZ-MOI.md
 tools/proteger-depot.ps1
