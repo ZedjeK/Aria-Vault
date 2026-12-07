@@ -3,12 +3,13 @@
     Fabrique l'icône Windows de l'appli, docs\logo.png et le logo du menu à partir de docs\logo.svg.
 
 .DESCRIPTION
-    docs\logo.svg est la seule source du logo. Ce script le rend avec Microsoft Edge sans fenêtre (le halo du A
-    demande un navigateur) à chaque taille de l'icône, puis écrit :
-      - appli\icons\icon.ico : 16, 24, 32, 48, 64, 128 et 256 pixels, en PNG (exe, barre des tâches, raccourci,
-        icône de notification) ;
-      - docs\logo.png : 512 pixels (README) ;
-      - interface\src\logo.svg : la copie que lit le menu latéral.
+    Deux sources : docs\logo.svg (la grande cartouche) et docs\icone.svg (la mini-cartouche, lisible en petit). Ce
+    script les rend avec Microsoft Edge sans fenêtre (le halo du A demande un navigateur), puis écrit :
+      - appli\icons\icon.ico, depuis docs\icone.svg : 16, 24, 32, 48, 64, 128 et 256 pixels, en PNG (exe, barre des
+        tâches, raccourci, icône de notification) ;
+      - interface\src\logo.svg, copie de docs\icone.svg : le logo du menu latéral ;
+      - docs\logo.png, depuis docs\logo.svg : 512 pixels (README).
+    Sans docs\icone.svg, tout vient de docs\logo.svg.
     Les rendus passent par .work\icone\, vidé à chaque lancement. Rien d'autre n'est modifié.
 
 .PARAMETER Navigateur
@@ -27,6 +28,9 @@ Set-StrictMode -Version Latest
 
 $racine = Split-Path -Parent $PSScriptRoot
 $source = Join-Path $racine 'docs\logo.svg'
+# La source de l'icône et du menu : la version simplifiée si elle existe.
+$sourceIcone = Join-Path $racine 'docs\icone.svg'
+if (-not (Test-Path -LiteralPath $sourceIcone)) { $sourceIcone = $source }
 $icone = Join-Path $racine 'appli\icons\icon.ico'
 $png = Join-Path $racine 'docs\logo.png'
 $copieMenu = Join-Path $racine 'interface\src\logo.svg'
@@ -47,7 +51,7 @@ if (-not (Test-Path -LiteralPath $Navigateur)) { throw "Navigateur introuvable :
 
 if (Test-Path -LiteralPath $travail) { Remove-Item -LiteralPath $travail -Recurse -Force }
 New-Item -ItemType Directory -Path $travail -Force | Out-Null
-Copy-Item -LiteralPath $source -Destination (Join-Path $travail 'logo.svg')
+Copy-Item -LiteralPath $sourceIcone -Destination (Join-Path $travail 'logo.svg')
 
 # Largeur et hauteur d'un PNG, lues dans son en-tête (IHDR, en gros-boutiste).
 function Get-TaillePng([byte[]]$octets) {
@@ -140,6 +144,7 @@ foreach ($taille in $tailles) {
     Write-Host "Rendu $taille px"
     $images += , (Get-Rendu $taille)
 }
+Copy-Item -LiteralPath $source -Destination (Join-Path $travail 'logo.svg') -Force
 $grand = Get-Rendu 512
 
 # Le fichier .ico : un en-tête, une entrée par taille (256 s'écrit 0), puis les PNG à la suite.
@@ -167,9 +172,9 @@ $ecrivain.Flush()
 New-Item -ItemType Directory -Path (Split-Path -Parent $icone) -Force | Out-Null
 [IO.File]::WriteAllBytes($icone, $flux.ToArray())
 [IO.File]::WriteAllBytes($png, $grand)
-Copy-Item -LiteralPath $source -Destination $copieMenu -Force
+Copy-Item -LiteralPath $sourceIcone -Destination $copieMenu -Force
 
 # Le dossier de travail (gardé si un processus le tient encore : .work\ n'est pas suivi par git).
 Remove-Item -LiteralPath $travail -Recurse -Force -ErrorAction SilentlyContinue
 
-Write-Host "Écrits : appli\icons\icon.ico ($($tailles -join ', ') px), docs\logo.png (512 px), interface\src\logo.svg."
+Write-Host "Écrits : appli\icons\icon.ico ($($tailles -join ', ') px) et interface\src\logo.svg depuis $(Split-Path -Leaf $sourceIcone), docs\logo.png (512 px)."

@@ -1,10 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Logo d'Aria Vault : un A néon glitché avec une mallette blindée orange">
-<!-- Logo de la famille Aria, comme ceux d'Aria Studio et d'Aria Cockpit : plaque à coins coupés et lignes de balayage,
-     A néon glitché (jambe gauche cyan, jambe droite bleu roi, sommet blanc décalé).
-     Substitut du modèle : volontairement sans élément orange, pour qu'un logo oublié saute aux yeux. À compléter :
-     dessine une mallette blindée en orange (#FF8A1F) au pied du A, dans le groupe « element-orange », puis lance
-     .\tools\icone.ps1 : il en tire l'icône Windows, docs\logo.png et le logo du menu de l'appli.
-     À rendre avec un navigateur (Edge, Chromium) : tous les convertisseurs ne gèrent pas le filtre de halo. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 0 270 270" width="270" height="270" role="img" aria-label="Logo d'Aria Vault : le A néon de la famille dans une cartouche, avec un coffre-fort orange">
+<!-- La cartouche Aria : en-tête, vitrine avec le logo de base (le A néon, repris sans une forme modifiée), pied avec le
+     symbole et le nom de l'appli. Source de docs\logo.png (README). L'icône et le menu viennent de docs\icone.svg.
+     Après une modification : .\tools\icone.ps1 (il rend avec Microsoft Edge : le halo demande un navigateur). -->
+<defs><filter id="W" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<path d="M38 4H182L214 36V266H26V16z" fill="#06101f" stroke="#7DF9FF" stroke-width="3" stroke-linejoin="round" filter="url(#W)"/>
+<path d="M36 40H204" stroke="#5C8BFF" stroke-width="1.4"/>
+<text x="38" y="29" text-anchor="start" font-family="'Space Grotesk','Segoe UI',sans-serif" font-size="14" font-weight="700" letter-spacing="9" fill="#ddebff">ARIA</text><g fill="#FF8A1F"><rect x="150" y="19" width="8" height="8"/><rect x="163" y="19" width="8" height="8"/><rect x="176" y="19" width="8" height="8" opacity=".35"/></g>
+<rect x="38" y="50" width="164" height="156" fill="#030812" stroke="#1a2d4d" stroke-width="1.5"/>
+<svg x="52" y="60" width="136" height="136" viewBox="0 0 160 160">
 <defs><pattern id="S" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.5" fill="#7DF9FF" opacity="0.07"/></pattern>
 <polygon id="A" points="30,130 70,30 90,30 130,130 110,130 80,54 50,130"/>
 <clipPath id="BL"><rect x="0" y="72" width="80" height="90"/></clipPath>
@@ -20,3 +23,7 @@
 <g transform="translate(7,0)"><g clip-path="url(#T)" fill="none" stroke="#FFFFFF" stroke-width="5"><use href="#A"/></g></g>
 <g id="element-orange"></g>
 </g></svg>
+<rect x="38" y="214" width="164" height="42" fill="#030812" stroke="#FF8A1F" stroke-width="2"/>
+<path d="M82 214v42" stroke="#FF8A1F" stroke-width="2"/><g transform="translate(60 235) scale(1.15)" fill="none" stroke="#FF8A1F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="-11.5" y="-11" width="23" height="20" rx="3.5"/><circle cx="-1.5" cy="-1" r="4.6"/><path d="M-1.5 -5.6v9.2M-6.1 -1h9.2M6.8 -5v8M-8 9v3M8 9v3"/></g>
+<text x="144" y="241" text-anchor="middle" font-family="'Space Grotesk','Segoe UI',sans-serif" font-size="16" font-weight="700" letter-spacing="4" fill="#ddebff">VAULT</text>
+</svg>

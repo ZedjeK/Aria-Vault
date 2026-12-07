@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Icône d'Aria Vault : mini-cartouche avec le A néon et un coffre-fort sur une bande orange">
+<!-- La mini-cartouche : la silhouette de la cartouche, le logo de base entier, et le symbole de l'appli sur une bande
+     orange. Source de l'icône Windows (exe, barre des tâches, raccourcis, zone de notification) et du logo du menu.
+     Après une modification : .\tools\icone.ps1. -->
+<path d="M6 3H124L157 36V157H3V6z" fill="#06101f"/><svg x="25" y="4" width="110" height="110" viewBox="0 0 160 160">
+<defs><pattern id="S" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.5" fill="#7DF9FF" opacity="0.07"/></pattern>
+<polygon id="A" points="30,130 70,30 90,30 130,130 110,130 80,54 50,130"/>
+<clipPath id="BL"><rect x="0" y="72" width="80" height="90"/></clipPath>
+<clipPath id="BR"><rect x="80" y="72" width="80" height="90"/></clipPath>
+<clipPath id="T"><rect x="0" y="0" width="160" height="72"/></clipPath>
+<filter id="G" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<polygon points="24,0 136,0 160,24 160,136 136,160 24,160 0,136 0,24" fill="#030812"/>
+<polygon points="24,0 136,0 160,24 160,136 136,160 24,160 0,136 0,24" fill="url(#S)"/><polygon points="26,7 134,7 153,26 153,134 134,153 26,153 7,134 7,26" fill="none" stroke="#4D7CFF" stroke-width="1.8" opacity="0.65"/>
+<g filter="url(#G)" stroke-linejoin="round">
+<g clip-path="url(#BL)" fill="none" stroke="#7DF9FF" stroke-width="5"><use href="#A"/></g>
+<g clip-path="url(#BR)" fill="none" stroke="#5C8BFF" stroke-width="5"><use href="#A"/></g>
+<g transform="translate(7,0)"><g clip-path="url(#T)" fill="none" stroke="#FFFFFF" stroke-width="5"><use href="#A"/></g></g>
+<g id="element-orange"></g>
+</g></svg>
+<path d="M3 112H157V157H3z" fill="#FF8A1F"/><g transform="translate(80 134.5) scale(1.62)" fill="none" stroke="#120900" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="-11.5" y="-11" width="23" height="20" rx="3.5"/><circle cx="-1.5" cy="-1" r="4.6"/><path d="M-1.5 -5.6v9.2M-6.1 -1h9.2M6.8 -5v8M-8 9v3M8 9v3"/></g>
+<path d="M6 3H124L157 36V157H3V6z" fill="none" stroke="#7DF9FF" stroke-width="6" stroke-linejoin="round"/>
+</svg>
