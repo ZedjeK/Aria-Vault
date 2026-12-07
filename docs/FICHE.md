@@ -10,7 +10,7 @@ le README, `docs/ARCHITECTURE.md` et le code : ce qui n'a pas pu y être lu rest
 | Nom | Aria Vault (dépôt et exe : `Aria-Vault`) |
 | Promesse | Ton coffre de mots de passe Vaultwarden, en HTTPS, dans un seul exe Windows. |
 | Élément orange du logo | une mallette blindée |
-| Fond animé | des blocs chiffrés cyan glissent d'un bord à l'autre de la zone principale et se verrouillent en cadenas orange à l'arrivée ; position, phase et vitesse tirées au hasard à chaque passage ; 2 à 5 blocs par passage par défaut, réglable de 1 à 12 (bornes du socle) |
+| Fond animé | des blocs chiffrés cyan glissent d'un bord à l'autre de la zone principale et se verrouillent en cadenas orange à mi-parcours avant de s’éteindre ; hauteur, départ, moment du verrouillage et chiffres tirés au hasard à chaque passage ; 2 à 5 blocs par passage par défaut, réglable de 1 à 12 (bornes du socle) |
 | Stack | Rust, Tauri 2, Svelte 5 (TypeScript) sur le socle Aria-Modele ; Vaultwarden et son interface web embarqués dans l'exe (la 0.8.x publiée est en Go et Wails v3) |
 | Droits administrateur | non ; seule l'autorisation du pare-feu Windows (réseaux privés) peut demander une confirmation |
 | Démarrage automatique | oui, proposé : lancement silencieux à l'ouverture de session, avec icône de notification |

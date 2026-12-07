@@ -20,6 +20,7 @@
     type ReglagesDuCoffre,
   } from './api';
   import { pastillesDuCoffre } from './lib/coffre';
+  import { verrouillage } from './lib/motif';
   import { processusDuMoteur, reglagesAAppliquer } from './lib/services';
   import Accueil from './pages/Accueil.svelte';
   import Https from './pages/Https.svelte';
@@ -79,7 +80,7 @@
   });
 </script>
 
-<Fenetre {logo} {familles} {pastilles}>
+<Fenetre {logo} {familles} {pastilles} motif={verrouillage}>
   {#snippet contenu(page, outils)}
     {#if page === 'accueil'}
       <Accueil
