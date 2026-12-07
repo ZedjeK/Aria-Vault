@@ -52,11 +52,16 @@ export function pastillesDuCoffre(etat: EtatCoffre | null, maintenant: number): 
             ? { detail: 'en échec', ton: 'attention' }
             : { detail: 'arrêté', ton: 'repos' };
   }
-  const certificat = etatDuCertificat(etat, maintenant);
+  // Un relais qui sert montre les jours qui restent au certificat : c'est ce qu'il y a à surveiller alors.
+  if (etat?.relais.etat === 'actif') {
+    const certificat = etatDuCertificat(etat, maintenant);
+    relais = { detail: certificat.texte, ton: certificat.ton };
+  }
+  // Deux pastilles seulement : avec celle des mises à jour du socle, elles tiennent à la taille minimale (900 × 600)
+  // sans passer sous les boutons de la fenêtre.
   return [
-    { nom: 'Vaultwarden', ...vaultwarden },
-    { nom: 'Relais HTTPS', ...relais },
-    { nom: 'Certificat', detail: certificat.texte, ton: certificat.ton },
+    { nom: 'Coffre', ...vaultwarden },
+    { nom: 'HTTPS', ...relais },
   ];
 }
 
