@@ -245,6 +245,8 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: 0 18px;
+    /* Chaque panneau garde sa hauteur : étiré par la grille, il montre le fond de son liseré sous son contenu. */
+    align-items: start;
   }
 
   .attention {
