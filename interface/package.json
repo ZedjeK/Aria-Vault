@@ -12,7 +12,7 @@
     "@fontsource/ibm-plex-mono": "5.3.0",
     "@fontsource/space-grotesk": "5.3.0",
     "@tauri-apps/api": "2.13.0",
-    "aria-interface": "https://github.com/ZedjeK/Aria-Modele/releases/download/v2.4.0/aria-interface-2.4.0.tgz"
+    "aria-interface": "https://github.com/ZedjeK/Aria-Modele/releases/download/v2.5.0/aria-interface-2.5.0.tgz"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "7.3.2",

@@ -32,7 +32,7 @@ native-tls = { version = "0.2", default-features = false }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # Le socle partagé des applis Aria (décision 0007). Dans le dépôt modèle, par son chemin ; init.ps1 le remplace par
 # la dépendance git du dépôt modèle, épinglée par le tag de sa version.
-aria-coeur = { git = "https://github.com/ZedjeK/Aria-Modele", tag = "v2.4.0", features = ["fenetre"] }
+aria-coeur = { git = "https://github.com/ZedjeK/Aria-Modele", tag = "v2.5.0", features = ["fenetre"] }
 # Le moteur (src/moteur) : décompression gzip en Rust, comme le zip du socle (zlib-rs, aucun C à compiler), lecture
 # de l'archive tar de l'interface web de Vaultwarden (sans xattr), erreurs en français.
 flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
