@@ -1,3 +1,23 @@
 # Dans les tests, un unwrap ou un expect qui échoue fait échouer le test : c'est voulu.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+
+# Le client HTTPS vient du socle (aria_coeur::http) : il choisit le TLS de Windows. Un client ureq construit dans
+# l'appli prend rustls, absent de l'exe, et panique à sa première requête HTTPS (Aria Vault 0.9.0).
+disallowed-methods = [
+  { path = "ureq::Agent::config_builder", reason = "client HTTPS : aria_coeur::http::configuration() ou client()" },
+  { path = "ureq::Agent::new_with_defaults", reason = "client HTTPS : aria_coeur::http::client()" },
+  { path = "ureq::Agent::new_with_config", reason = "client HTTPS : aria_coeur::http::configuration()" },
+  { path = "ureq::config::Config::builder", reason = "client HTTPS : aria_coeur::http::configuration()" },
+  { path = "ureq::agent", reason = "client HTTPS : aria_coeur::http::client()" },
+  { path = "ureq::run", reason = "client HTTPS : aria_coeur::http::client()" },
+  { path = "ureq::get", reason = "client HTTPS : aria_coeur::http::client()" },
+  { path = "ureq::post", reason = "client HTTPS : aria_coeur::http::client()" },
+  { path = "ureq::put", reason = "client HTTPS : aria_coeur::http::client()" },
+  { path = "ureq::delete", reason = "client HTTPS : aria_coeur::http::client()" },
+  { path = "ureq::head", reason = "client HTTPS : aria_coeur::http::client()" },
+  { path = "ureq::options", reason = "client HTTPS : aria_coeur::http::client()" },
+  { path = "ureq::connect", reason = "client HTTPS : aria_coeur::http::client()" },
+  { path = "ureq::patch", reason = "client HTTPS : aria_coeur::http::client()" },
+  { path = "ureq::trace", reason = "client HTTPS : aria_coeur::http::client()" },
+]

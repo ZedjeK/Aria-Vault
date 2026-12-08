@@ -29,6 +29,8 @@ docs/decisions/0012-sauvegarde-hors-du-pc.md
 docs/decisions/0013-fin-de-vie-d-une-appli.md
 docs/decisions/0014-versions-d-essai.md
 docs/decisions/0015-sobriete.md
+docs/decisions/0016-cartouche-de-famille.md
+docs/logo.svg
 docs/decisions/LISEZ-MOI.md
 docs/releases/LISEZ-MOI.md
 tools/proteger-depot.ps1

@@ -4,9 +4,12 @@
 //! DuckDNS reçoit son jeton dans l'adresse de la requête ; une erreur qui la recopie le met dans un journal (la
 //! 0.8.x l'a fait). Ici, une erreur ne dit que sa catégorie.
 //!
-//! L'implémentation réelle est `ureq` avec SChannel et le proxy de Windows, comme les mises à jour du socle.
+//! L'implémentation réelle est le client HTTPS du socle (`aria_coeur::http`) : SChannel et proxy de Windows, comme
+//! les mises à jour.
 
 use std::time::Duration;
+
+use aria_coeur::http::{self as socle, ureq};
 
 /// Le temps total laissé à une requête.
 const DELAI: Duration = Duration::from_secs(30);
@@ -79,14 +82,13 @@ pub struct Ureq {
 
 impl Ureq {
     pub fn new() -> Self {
-        let agent = ureq::Agent::config_builder()
-            // `ureq` est compilé avec `native-tls` seulement (voir `Cargo.toml`) : son fournisseur par défaut,
-            // `rustls`, n'y est pas, et une requête HTTPS fait alors paniquer l'appli.
-            .tls_config(
-                ureq::tls::TlsConfig::builder()
-                    .provider(ureq::tls::TlsProvider::NativeTls)
-                    .build(),
-            )
+        // La configuration du socle : HTTPS seulement, TLS et certificats de Windows, proxy de Windows. Construire un
+        // client ici, sans ce choix du TLS, faisait paniquer la 0.9.0 à sa première requête.
+        Self::depuis(socle::configuration())
+    }
+
+    fn depuis(configuration: ureq::config::ConfigBuilder<ureq::typestate::AgentScope>) -> Self {
+        let agent = configuration
             .timeout_global(Some(DELAI))
             .timeout_connect(Some(DELAI_CONNEXION))
             // Un 4xx ou un 5xx est la réponse du fournisseur : on la lit.
@@ -94,6 +96,12 @@ impl Ureq {
             .build()
             .into();
         Self { agent }
+    }
+
+    /// Les tests parlent en HTTP à un faux serveur local : tout le reste est la configuration livrée.
+    #[cfg(test)]
+    fn pour_un_serveur_local() -> Self {
+        Self::depuis(socle::configuration().https_only(false))
     }
 }
 
@@ -250,7 +258,7 @@ mod tests {
     fn une_requete_avec_corps_part_telle_quelle_et_la_reponse_revient() {
         let (port, fil) =
             serveur_unique("HTTP/1.1 201 Created\r\nContent-Length: 5\r\nConnection: close\r\n\r\nvoila");
-        let reponse = Ureq::new()
+        let reponse = Ureq::pour_un_serveur_local()
             .envoyer(&requete(port, Methode::Patch, Some(r#"[{"a":1}]"#)))
             .unwrap();
         assert_eq!(
@@ -271,6 +279,22 @@ mod tests {
             "{recu}"
         );
         assert!(recu.ends_with(r#"[{"a":1}]"#), "{recu}");
+    }
+
+    #[test]
+    fn le_client_livre_refuse_le_http_en_clair() {
+        let ecouteur = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = ecouteur.local_addr().unwrap().port();
+        let requete = Requete {
+            methode: Methode::Get,
+            url: format!("http://127.0.0.1:{port}/"),
+            entetes: Vec::new(),
+            corps: None,
+        };
+        assert!(Ureq::new().envoyer(&requete).is_err());
+        // Rien n'est même parti vers le serveur.
+        ecouteur.set_nonblocking(true).unwrap();
+        assert!(ecouteur.accept().is_err());
     }
 
     #[test]
@@ -295,7 +319,7 @@ mod tests {
     fn une_requete_sans_corps_part_sans_corps() {
         let (port, fil) =
             serveur_unique("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK");
-        let reponse = Ureq::new()
+        let reponse = Ureq::pour_un_serveur_local()
             .envoyer(&requete(port, Methode::Delete, None))
             .unwrap();
         assert_eq!(reponse.corps, "OK");
@@ -306,7 +330,9 @@ mod tests {
     fn un_refus_du_fournisseur_est_une_reponse_pas_une_erreur() {
         let (port, fil) =
             serveur_unique("HTTP/1.1 403 Forbidden\r\nContent-Length: 4\r\nConnection: close\r\n\r\nnope");
-        let reponse = Ureq::new().envoyer(&requete(port, Methode::Get, None)).unwrap();
+        let reponse = Ureq::pour_un_serveur_local()
+            .envoyer(&requete(port, Methode::Get, None))
+            .unwrap();
         fil.join().unwrap();
         assert_eq!((reponse.statut, reponse.corps.as_str()), (403, "nope"));
     }
@@ -318,7 +344,7 @@ mod tests {
             let ecouteur = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
             ecouteur.local_addr().unwrap().port()
         };
-        let erreur = Ureq::new()
+        let erreur = Ureq::pour_un_serveur_local()
             .envoyer(&requete(port, Methode::Get, None))
             .unwrap_err();
         assert_eq!(erreur, ErreurHttp::Connexion);

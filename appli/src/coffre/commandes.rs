@@ -130,17 +130,39 @@ impl ServiceCoffre {
     /// L'icône de notification dit où en est le coffre. Seuls « actif » et « à regarder » sont posés ici : les tâches
     /// en cours et les mises à jour viennent du socle.
     fn montrer_sur_l_icone(&self, app: &AppHandle) {
-        let presence = presence::du_coffre(&self.apercu().etat);
+        let apercu = self.apercu();
+        let presence = presence::du_coffre(&apercu.etat);
         icone::changer(app, |etat| {
             etat.actif = presence.actif;
             etat.attention = presence.attention;
         });
+        // « Ouvrir le coffre » est grisée tant qu'il n'y a rien à ouvrir.
+        let ouvrable = matches!(apercu.etat.moteur, EtatMoteur::Actif { .. });
+        icone::activer_entree(app, presence::OUVRIR, ouvrable);
+    }
+}
+
+/// Le bouton « Ouvrir le coffre » de l'accueil.
+#[tauri::command]
+pub fn ouvrir_le_coffre(service: State<'_, ServiceCoffre>) -> Result<(), String> {
+    ouvrir(&service)
+}
+
+/// Les lignes d'Aria Vault dans le menu de l'icône. Sans fenêtre pour montrer une erreur, elle va au journal.
+pub fn sur_menu(app: &AppHandle, id: &str) {
+    if id != presence::OUVRIR {
+        return;
+    }
+    let Some(service) = app.try_state::<ServiceCoffre>() else {
+        return;
+    };
+    if let Err(message) = ouvrir(&service) {
+        journal::consigner(service.dossier(), "coffre", &message);
     }
 }
 
 /// Ouvre le coffre dans le navigateur : à son adresse HTTPS quand le relais sert, sinon sur ce PC.
-#[tauri::command]
-pub fn ouvrir_le_coffre(service: State<'_, ServiceCoffre>) -> Result<(), String> {
+fn ouvrir(service: &ServiceCoffre) -> Result<(), String> {
     let parametres: Parametres = Reglages::charger(service.dossier()).de_l_appli();
     // Un fournisseur inconnu ne bloque pas : l'adresse de ce PC reste ouvrable.
     let fournisseur = Fournisseur::depuis_id(&parametres.fournisseur).unwrap_or(Fournisseur::DuckDns);

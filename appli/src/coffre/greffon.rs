@@ -88,6 +88,8 @@ pub fn greffon(arguments: Vec<String>) -> TauriPlugin<Wry> {
 /// Démarre le coffre, puis le surveille tant que l'appli tourne.
 async fn boucle(app: AppHandle) {
     let service = app.state::<ServiceCoffre>();
+    // L'icône et son menu disent l'état de départ, même quand rien ne démarre.
+    service.diffuser(&app);
     demarrer_au_lancement(&app, &service).await;
     loop {
         tokio::time::sleep(PAS_DE_SURVEILLANCE).await;
