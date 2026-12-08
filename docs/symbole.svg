@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -14 28 28" width="28" height="28">
+<!-- Le symbole d'Aria Vault : un coffre-fort vu de face (porte, volant, poignée, pieds). Dessiné autour de (0,0), au
+     trait : la couleur et l'épaisseur viennent de la cartouche. Après une modification : .\tools\icone.ps1. -->
+<rect x="-11.5" y="-11" width="23" height="20" rx="3.5"/>
+<circle cx="-1.5" cy="-1" r="4.6"/>
+<path d="M-1.5 -5.6v9.2M-6.1 -1h9.2M6.8 -5v8M-8 9v3M8 9v3"/>
+</svg>

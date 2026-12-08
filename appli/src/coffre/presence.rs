@@ -6,8 +6,16 @@
 //! L'icône ne reçoit que ce qui est **actif** et ce qui est **à regarder**. Ce que l'appli fait en ce moment et les
 //! mises à jour sont posés par le socle : ne pas les écraser.
 
+use aria_coeur::fenetre::icone::EntreeMenu;
+
 use super::{Attente, EtatCoffre, EtatMoteur, EtatRelais};
 use crate::dns::{Fournisseur, normaliser_domaine};
+
+/// L'identifiant de la ligne « Ouvrir le coffre » du menu de l'icône.
+pub const OUVRIR: &str = "ouvrir-le-coffre";
+
+/// Les lignes d'Aria Vault dans le menu de l'icône, bloc « Agir sans ouvrir ».
+pub const MENU: &[EntreeMenu] = &[EntreeMenu::agir(OUVRIR, "Ouvrir le coffre")];
 
 /// Les textes de l'icône : courts, en minuscules, comme le socle les attend.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

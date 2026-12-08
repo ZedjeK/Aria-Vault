@@ -53,7 +53,7 @@ Chaque appli est faite de son métier, posé sur le socle partagé du dépôt mo
 Chaque appli a sa fiche, `docs/FICHE.md` : ce qu'elle a de propre. Tu la lis avant toute modification et tu la
 tiens à jour quand l'appli change.
 
-- **Identité** : nom, promesse, élément orange du logo, fond animé (motif, ce qui est aléatoire, nombre par défaut).
+- **Identité** : nom, promesse, symbole de la cartouche, fond animé (motif, ce qui est aléatoire, nombre par défaut).
 - **Technique** : version du socle, modules en option activés, droits administrateur, moteurs et modèles utilisés,
   port local d'un service (s'il y en a un).
 - **Données** : données de l'utilisateur et données secrètes, écritures hors du dossier de données (dont le raccourci
@@ -99,14 +99,24 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
   minimum, ils sont chiffrés par la protection des données de Windows (DPAPI), liée au compte de l'utilisateur, avec
   une entropie propre à l'appli, et restent dans le dossier de données. Le README dit contre quoi cette protection ne
   joue pas : un programme lancé sous le même compte. Un secret chiffré ne se relit pas sur un autre PC ni après une
-  réinstallation de Windows : l'appli le redemande alors, sans planter.
+  réinstallation de Windows : l'appli le redemande alors, sans planter. L'entropie vient du nom de l'appli : rien
+  ne se chiffre avant que l'appli ait défini son identité (`identite::definir`, fait par `fenetre::lancer`). Un
+  outil en ligne de commande de l'appli qui touche aux secrets la définit d'abord.
 - **Reprise des données** : la première version d'une appli sur le socle reprend les données de son ancienne version
   (autre dossier, autre format). Elle copie avant de reprendre, ne modifie jamais l'ancien dossier, et dit ce qu'elle
-  n'a pas pu reprendre.
+  n'a pas pu reprendre. Une appli qui garde son dossier `.Aria-<Nom>` reprend sur place : la copie laisse de côté
+  `sauvegardes\`, `cache\` et `programme\`. Ce que l'ancienne version laisse ensuite (son exe, ses fichiers, ses
+  dossiers ailleurs, ses entrées de démarrage) se range depuis les Paramètres, avec l'accord de l'utilisateur, dans
+  `sauvegardes\ancienne-version-<date>\` : rien n'est supprimé, et rien ne se range tant qu'elle tourne.
 - **Diagnostic** : la page « Journal » a un bouton « Exporter le diagnostic » qui copie dans le presse-papiers la
   version, le build, les versions de Windows et de WebView2, les réglages et les 50 dernières lignes du journal. Aucun
   secret, aucun envoi réseau ; le chemin du profil y devient `%USERPROFILE%`. Le formulaire de bug du dépôt demande ce
   texte.
+- **Plantage** : une erreur interne (une panique) est notée au journal, avec son message et l'endroit du code, puis
+  une boîte de Windows la dit avant que l'appli s'arrête : jamais une fermeture sans un mot. Un message de panique ne
+  contient pas de secret, comme toute ligne du journal. De même, une fenêtre restée vide (une interface qui ne se
+  charge pas) se dit : sans « interface montée » au journal 30 s après l'ouverture de la fenêtre, une ligne
+  « plantage » et une boîte de Windows ; les erreurs JavaScript qui suivent vont au journal (cinq par lancement).
 
 ### Lancement et présence
 
@@ -166,7 +176,10 @@ Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne 
   qu'elle a posée), puis supprime `programme\` une fois l'appli fermée. Les données restent, et l'appli dit où elles
   sont. Une case « Supprimer aussi mes données », décochée d'office, dit ce qui part (réglages, journal, sauvegardes,
   secrets) et que cela ne se récupère pas ; cochée, la copie de fin efface tout `%USERPROFILE%\.Aria-<Nom>` une fois
-  l'appli fermée, elle comprise. Le dossier commun `%USERPROFILE%\.Aria` n'est jamais touché.
+  l'appli fermée, elle comprise. Le dossier commun `%USERPROFILE%\.Aria` n'est jamais touché. Une appli dont le
+  dossier de données garde ce qui n'est pas à elle seule (une ancienne version reprise sur place, des modèles lourds)
+  déclare les dossiers que l'effacement garde (`Appli::garder_a_l_effacement`) : le dialogue les nomme quand la case
+  est cochée, et ils restent avec le journal de la désinstallation.
 
 ### Modules en option
 
@@ -177,7 +190,7 @@ dans `socle/LISEZ-MOI.md` du dépôt modèle.
 
 | Module | Règles |
 | --- | --- |
-| Démarrage avec Windows | désactivé par défaut ; case dans les réglages et dans le menu de l'icône ; lancement avec `--silencieux` ; état relu du système |
+| Démarrage avec Windows | désactivé par défaut ; case dans les réglages et dans le menu de l'icône ; lancement avec `--silencieux` ; état relu du système, et compté seulement si l'entrée lance cet exe ; l'exe installé reprend à son lancement une entrée qui lance un autre exe (copie d'avant l'installation, ancienne version), noté au journal |
 | Icône de notification | avec le démarrage avec Windows : Ouvrir, Démarrer avec Windows, Quitter (voir « Icône et menu ») |
 | Moteur local (décision 0009) | moteurs dans le dossier commun, une version par dossier ; l'appli déclare la plage de versions qu'elle accepte ; une mise à jour n'est proposée que dans cette plage ; essai après mise à jour, retour à la version précédente s'il échoue ; un moteur ou un modèle ne s'efface que sur demande, après avoir dit quelles applis s'en servent |
 | Téléchargement vérifié | source épinglée et annoncée dans la fiche, HTTPS, taille et SHA-256 contrôlés avant usage, reprise d'un téléchargement coupé |
@@ -192,6 +205,9 @@ dans `socle/LISEZ-MOI.md` du dépôt modèle.
 
 - **Réseau local** : la boucle locale seulement, `127.0.0.1`, et `::1` si l'appli en a besoin ; jamais `0.0.0.0` ni
   `::`. L'interface de l'appli est sa fenêtre : elle ne s'ouvre pas dans le navigateur.
+- **Connexions sortantes** : vers Internet, en HTTPS, par le client du socle (`aria_coeur::http`), qui prend le
+  TLS, les certificats et le proxy de Windows. Un service de la boucle locale en HTTP (un moteur local) part de la
+  même configuration, HTTPS seulement levé pour lui. Aucun autre client HTTP dans l'appli.
 - **Service local** (échanges entre applis, complément d'un autre logiciel) :
   - refuse toute requête dont l'en-tête `Host` n'est pas `127.0.0.1:<port>`, `localhost:<port>` (ou `[::1]:<port>`
     s'il écoute sur `::1`) ;
@@ -224,10 +240,15 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 
 ### Bases
 
-- **Logo** : « A » néon glitché (blanc, cyan, bleu) dans un cadre biseauté, avec un élément orange propre à l'appli.
-- **Source du logo** : `docs/logo.svg`, seule source ; `tools\icone.ps1` en tire l'icône Windows (7 tailles, de 16 à
-  256 px), `docs/logo.png` et le logo du menu latéral. Tant que l'élément orange n'est pas dessiné, le logo reste
-  sans, pour qu'un oubli se voie.
+- **Logo** (décision 0016) : le « A » néon glitché de la famille (blanc, cyan, bleu, dans un cadre biseauté),
+  le même pour toutes les applis, dans une **cartouche** : en-tête « ARIA », vitrine qui montre le A, pied orange
+  avec le symbole et le nom de l'appli. En petit, la **mini-cartouche** : le A, puis le symbole sur une bande orange
+  pleine.
+- **Sources du logo** : `docs/logo.svg`, le A de la famille, qui ne se modifie pas (socle commun), et
+  `docs/symbole.svg`, le symbole de l'appli, seul dessin qui lui est propre. `tools\icone.ps1` en assemble la
+  cartouche, la mini-cartouche et l'aperçu GitHub, puis en tire l'icône Windows (7 tailles, de 16 à 256 px, depuis la
+  mini-cartouche), `docs/logo.png`, le logo du menu latéral et `docs/apercu-github.png` (à déposer à la main dans les
+  réglages du dépôt). Tant que le symbole n'est pas dessiné, la cartouche reste sans, pour qu'un oubli se voie.
 - **Polices** : Space Grotesk (interface), IBM Plex Mono (code), embarquées. Jamais Cascadia Mono.
 - **Palette** :
 
@@ -265,8 +286,10 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
   dessine un élément à un instant donné. Sans lui, des points traversent la zone. Les règles du fond (coupé, en pause,
   vitesse, nombre d'éléments, tirage au hasard) restent celles du socle, les mêmes pour tous les motifs.
 - **Réglages obligatoires**, enregistrés dans `reglages.json` : `fond.actif`, `fond.vitesse` (lente, normale,
-  rapide), `fond.minimum` et `fond.maximum`.
-- **En pause** quand la fenêtre est cachée, **image fixe** si Windows demande moins d'animations.
+  rapide), `fond.minimum` et `fond.maximum`. Au premier lancement, de 2 à 5 éléments, ou ce que la fiche dit
+  (`Appli::fond_par_defaut`).
+- **En pause** quand la fenêtre est cachée, réduite ou rangée dans l'icône, sur le signal du cœur (WebView2 ne le dit
+  pas à la page), **image fixe** si Windows demande moins d'animations ; **30 images par seconde** au plus.
 
 ### Mise en page et formes
 
@@ -280,12 +303,15 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
   le chemin et chaque pastille de la barre de titre tiennent sur une ligne (fenêtre étroite, le détail des pastilles
   passe dans leur infobulle), le texte d'une case reste à côté d'elle, les boutons d'une même ligne restent alignés, la
   phrase d'un bandeau se replie au lieu d'être coupée. Au-delà de 1100 px, les pages restent centrées à cette largeur, sauf une page de travail que
-  l'appli déclare large (un éditeur et son aperçu côte à côte), qui va jusqu'à 1760 px.
+  l'appli déclare large (un éditeur et son aperçu côte à côte), qui va jusqu'à 1760 px, ou pleine (une
+  conversation sur un grand écran), qui prend toute la largeur de la zone.
   `npm run rendu`, dans `socle/interface`, le vérifie à cinq tailles, de 900 × 600 à 2560 × 1440.
-- **Menu latéral**, à gauche, opaque : le logo de la famille (A néon, élément orange de l'appli), ARIA et le nom de
+- **Menu latéral**, à gauche, opaque : la mini-cartouche de l'appli, ARIA et le nom de
   l'appli en orange ; les pages groupées en familles, chaque famille titrée en cyan avec un filet ; l'entrée active
   marquée d'une barre cyan à gauche ; pour une appli en arrière-plan, « Quitter » en rouge sous un filet ; la version
-  en bas.
+  en bas. Une appli qui garde une liste de travail sous la main (conversations, documents) la met sous ses familles,
+  avec son propre défilement : le menu passe alors à 256 px, et le Journal et les Paramètres descendent en bas, sans
+  titre de famille.
 - **Haut de la zone principale** : le chemin de la page (famille / page) à gauche, l'état en direct à droite (une
   pastille par élément suivi : point de couleur, nom, détail) ; dessous, un bandeau teinté d'orange quand une mise à
   jour est disponible.
@@ -335,7 +361,7 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 
 ### Icône et menu
 
-- **Icône de notification** : le logo de l'appli. Délavée quand rien n'est actif, pleine quand quelque chose l'est.
+- **Icône de notification** : la mini-cartouche de l'appli. Délavée quand rien n'est actif, pleine quand quelque chose l'est.
   Une seule pastille à la fois, par ordre de priorité :
 
   | Pastille | Sens |
@@ -348,7 +374,8 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 - **Menu de l'icône** : un menu Windows aux couleurs de l'appli, en blocs titrés.
   - **Ossature commune** : « Ouvrir » en gras, « État » (du texte, avec un point de couleur), puis en bas « Démarrer
     avec Windows » avec sa case et « Quitter ».
-  - **Entre les deux**, les blocs propres à l'appli : « Agir sans ouvrir » et « Aller à ».
+  - **Entre les deux**, les blocs propres à l'appli : « Agir sans ouvrir » et « Aller à » (`Appli::menu_icone`) ;
+    une ligne pas encore possible est grisée, jamais cachée.
   - « Voir la mise à jour » n'apparaît que si une version est disponible.
 - **Sous-menus** : en volet à côté de leur ligne. Chaque choix a un bouton radio, son nom, un détail, et « EN PLACE »
   sur celui qui tourne.

@@ -9,6 +9,8 @@ mod certificat;
 mod coffre;
 mod courriel;
 mod dns;
+#[cfg(test)]
+mod essais;
 mod eveil;
 mod ipdyn;
 mod moteur;
@@ -92,6 +94,9 @@ fn main() {
                 coffre::ip::verifier_l_ip_maintenant,
             ],
         )
+        // « Ouvrir le coffre » dans le menu de l'icône (voir `coffre::presence`).
+        .menu_icone(coffre::presence::MENU)
+        .sur_menu(coffre::commandes::sur_menu)
         // Le service du coffre : son état, son démarrage, sa surveillance, son arrêt (voir `coffre::greffon`).
         .preparer(move |constructeur| constructeur.plugin(coffre::greffon::greffon(arguments_texte))),
     );

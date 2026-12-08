@@ -30,6 +30,18 @@ virtuelle.
   Accueil, « Lancer une tâche de 10 s », changer de page pendant qu'elle tourne, revenir, « Annuler » ; le Journal
   dit à quel pas elle s'est arrêtée.
 
+## Connexions sortantes
+
+Les tests de l'appli passent souvent par un faux client : ils ne jouent ni le TLS, ni le proxy, ni les réponses réelles
+du service. Une connexion jamais essayée en vrai peut fermer l'appli à son premier usage (Aria Vault 0.9.0, demande
+de certificat).
+
+- [ ] Chaque connexion sortante de la fiche projet est essayée en vrai, depuis l'exe de la prerelease, sur le service
+  réel ou son environnement de test : une requête qui aboutit.
+- [ ] Pour chacune, une erreur provoquée (jeton faux, réseau coupé) se dit dans la ligne d'état et au journal, sans
+  fermer l'appli et sans afficher de secret.
+- [ ] À la fin de la recette, le Journal n'a aucune ligne « plantage ».
+
 ## Budget
 
 Les valeurs de la ligne « Budget » de la fiche projet, relevées sur la prerelease. La taille de l'exe vient déjà de
@@ -55,6 +67,16 @@ Les valeurs de la ligne « Budget » de la fiche projet, relevées sur la prerel
   l'occupe, « Installer la mise à jour » montre sa raison et rien ne change ; une fois fini, la mise à jour s'installe.
 - [ ] Pour la première version sur le socle : les données de l'ancienne version sont reprises, l'ancien dossier
   n'a pas changé, et ce qui n'a pas pu être repris est dit.
+- [ ] Pour la première version sur le socle, avant de la rendre courante : la mise à jour de l'ancienne version
+  l'accepte. Son code, lu au tag de la dernière version publiée, dit ce qu'elle attend de la release : le nom du zip,
+  la ligne d'empreinte de l'exe dans les notes, la taille maximale. L'issue de recette note le lien vers ce code et
+  ce qu'il attend. Sinon, les installations de l'ancienne version ne verront jamais la nouvelle, sans un mot.
+- [ ] Pour la première version sur le socle, après son premier lancement installé : aucune entrée de `Run` ne lance
+  encore l'ancien exe (son nom peut différer de celui de l'appli), et aucun processus de l'ancienne version ne tourne
+  après une ouverture de session.
+- [ ] Pour la première version sur le socle : les Paramètres montrent ce que l'ancienne version a laissé ; « Ranger
+  l'ancienne version » le déplace dans `sauvegardes\ancienne-version-<date>\`, l'appli et ses données marchent
+  toujours après, et le panneau disparaît.
 
 ## Restauration et désinstallation
 
@@ -85,6 +107,10 @@ Seulement ceux que l'appli active (fiche projet, « Modules en option »).
 
 ## Fenêtre
 
+- [ ] La fenêtre principale s'affiche avec son contenu, jamais vide, et le journal note « interface montée ». Après
+  l'ajout ou la montée d'une bibliothèque de l'interface, c'est l'exe qui le vérifie, pas les tests : avec
+  `freezePrototype` (`tauri.conf.json`), une bibliothèque qui écrit sur un prototype (`o.toString = …`) échoue au
+  chargement et laisse la fenêtre vide, tests et CI verts.
 - [ ] La fenêtre se déplace en l'attrapant n'importe où dans la bande du haut, chemin, pastilles et logo du menu
   compris ; un double clic l'agrandit, un autre la rend à sa taille.
 - [ ] Réduite au plus petit (900 × 600) puis en plein écran : rien ne déborde, aucune case n'est séparée de son texte,
@@ -94,12 +120,16 @@ Seulement ceux que l'appli active (fiche projet, « Modules en option »).
 
 - [ ] Le parcours principal se fait entièrement au clavier, et le focus se voit partout.
 - [ ] Windows réglé sur « moins d'animations » : le fond animé devient une image fixe.
+- [ ] Le fond animé est le motif de la fiche (ligne « Fond animé »), pas celui du socle ni l'exemple du squelette.
 
 ## Modules activés
 
 Seulement ceux que la fiche déclare.
 
 - [ ] Démarrage avec Windows : la case suit l'état réel ; `--silencieux` démarre l'appli dans l'icône de notification.
+- [ ] Icône de notification : elle passe pleine, avec une ligne dans le bloc « État » de son menu, quand le métier de
+  l'appli tourne, et redevient délavée quand il s'arrête ; chaque ligne propre à l'appli dans son menu fait ce qu'elle
+  dit, et une ligne pas encore possible est grisée.
 - [ ] Moteur local : le moteur démarre, répond, et une mise à jour hors de la plage acceptée n'est pas proposée.
 - [ ] Notifications : elles se coupent dans les réglages.
 - [ ] Raccourcis globaux : un conflit avec un autre programme est signalé.

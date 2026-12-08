@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.png" width="160" alt="Logo d'Aria Vault : un A néon glitché avec une mallette blindée orange">
+  <img src="docs/logo.png" width="160" alt="Logo d'Aria Vault : le A néon de la famille Aria dans sa cartouche, avec un coffre-fort orange">
 </p>
 
 <h1 align="center">Aria Vault</h1>

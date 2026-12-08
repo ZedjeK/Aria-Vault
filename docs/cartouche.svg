@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 0 270 270" width="270" height="270" role="img" aria-label="Logo d'Aria Vault : le A de la famille Aria dans sa cartouche">
+<!-- Écrit par tools\icone.ps1 à partir de docs\logo.svg (le A de la famille) et docs\symbole.svg : ne se modifie pas à la main. -->
+<defs><filter id="W" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<path d="M38 4H182L214 36V266H26V16z" fill="#06101f" stroke="#7DF9FF" stroke-width="3" stroke-linejoin="round" filter="url(#W)"/>
+<path d="M36 40H204" stroke="#5C8BFF" stroke-width="1.4"/>
+<text x="38" y="29" font-family="'Space Grotesk','Segoe UI',sans-serif" font-weight="700" font-size="14" letter-spacing="9" fill="#ddebff">ARIA</text>
+<g fill="#FF8A1F"><rect x="150" y="19" width="8" height="8"/><rect x="163" y="19" width="8" height="8"/><rect x="176" y="19" width="8" height="8" opacity=".35"/></g>
+<rect x="38" y="50" width="164" height="156" fill="#030812" stroke="#1a2d4d" stroke-width="1.5"/>
+<svg x="52" y="60" width="136" height="136" viewBox="0 0 160 160">
+<defs><pattern id="S" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.5" fill="#7DF9FF" opacity="0.07"/></pattern>
+<polygon id="A" points="30,130 70,30 90,30 130,130 110,130 80,54 50,130"/>
+<clipPath id="BL"><rect x="0" y="72" width="80" height="90"/></clipPath>
+<clipPath id="BR"><rect x="80" y="72" width="80" height="90"/></clipPath>
+<clipPath id="T"><rect x="0" y="0" width="160" height="72"/></clipPath>
+<filter id="G" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<polygon points="24,0 136,0 160,24 160,136 136,160 24,160 0,136 0,24" fill="#030812"/>
+<polygon points="24,0 136,0 160,24 160,136 136,160 24,160 0,136 0,24" fill="url(#S)"/><polygon points="26,7 134,7 153,26 153,134 134,153 26,153 7,134 7,26" fill="none" stroke="#4D7CFF" stroke-width="1.8" opacity="0.65"/>
+<g filter="url(#G)" stroke-linejoin="round">
+<g clip-path="url(#BL)" fill="none" stroke="#7DF9FF" stroke-width="5"><use href="#A"/></g>
+<g clip-path="url(#BR)" fill="none" stroke="#5C8BFF" stroke-width="5"><use href="#A"/></g>
+<g transform="translate(7,0)"><g clip-path="url(#T)" fill="none" stroke="#FFFFFF" stroke-width="5"><use href="#A"/></g></g>
+</g>
+</svg>
+<rect x="38" y="214" width="164" height="42" fill="#030812" stroke="#FF8A1F" stroke-width="2"/>
+<path d="M82 214v42" stroke="#FF8A1F" stroke-width="2"/>
+<g transform="translate(60 235) scale(1.15)" color="#FF8A1F" stroke="#FF8A1F" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<rect x="-11.5" y="-11" width="23" height="20" rx="3.5"/>
+<circle cx="-1.5" cy="-1" r="4.6"/>
+<path d="M-1.5 -5.6v9.2M-6.1 -1h9.2M6.8 -5v8M-8 9v3M8 9v3"/>
+</g>
+<text x="142" y="241" text-anchor="middle" font-family="'Space Grotesk','Segoe UI',sans-serif" font-weight="700" font-size="16" letter-spacing="4" fill="#ddebff">VAULT</text>
+</svg>

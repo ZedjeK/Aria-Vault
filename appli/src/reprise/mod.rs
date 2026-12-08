@@ -666,33 +666,36 @@ mod tests {
 
         #[test]
         fn des_secrets_de_la_0_8_passent_a_la_dpapi_du_socle() {
-            let temp = tempfile::tempdir().unwrap();
-            let r = temp.path();
-            fs::create_dir_all(r.join("data")).unwrap();
-            fs::write(r.join("data").join("db.sqlite3"), "base").unwrap();
-            let config = json!({
-                "domaine": "coffre.exemple.org",
-                "jetonDuckDNS": bloc_reel("jeton-duck-reel"),
-                "phraseSauvegardes": bloc_reel("phrase réelle é"),
-            })
-            .to_string();
-            fs::write(r.join("config.json"), config).unwrap();
-            let dossier = Dossier::a(r);
+            let nom = "des_secrets_de_la_0_8_passent_a_la_dpapi_du_socle";
+            crate::essais::avec_l_identite_de_l_appli(module_path!(), nom, || {
+                let temp = tempfile::tempdir().unwrap();
+                let r = temp.path();
+                fs::create_dir_all(r.join("data")).unwrap();
+                fs::write(r.join("data").join("db.sqlite3"), "base").unwrap();
+                let config = json!({
+                    "domaine": "coffre.exemple.org",
+                    "jetonDuckDNS": bloc_reel("jeton-duck-reel"),
+                    "phraseSauvegardes": bloc_reel("phrase réelle é"),
+                })
+                .to_string();
+                fs::write(r.join("config.json"), config).unwrap();
+                let dossier = Dossier::a(r);
 
-            let bilan = reprendre(&dossier, &DpapiAncien, &Dpapi).unwrap().unwrap();
-            assert!(bilan.non_repris.is_empty(), "{:?}", bilan.non_repris);
-            let coffre = Coffre::du_dossier(&dossier, &Dpapi);
-            assert_eq!(
-                coffre.lire("dns-identifiants").unwrap().as_deref(),
-                Some(r#"{"jeton":"jeton-duck-reel"}"#)
-            );
-            assert_eq!(
-                coffre.lire("phrase-sauvegardes").unwrap().as_deref(),
-                Some("phrase réelle é")
-            );
-            // Le fichier de secrets n'est plus lisible à l'ancienne : il est bien sous la protection du socle.
-            let fichier = fs::read(dossier.secrets().join("phrase-sauvegardes.dpapi")).unwrap();
-            assert!(DpapiAncien.deproteger(&fichier).is_err());
+                let bilan = reprendre(&dossier, &DpapiAncien, &Dpapi).unwrap().unwrap();
+                assert!(bilan.non_repris.is_empty(), "{:?}", bilan.non_repris);
+                let coffre = Coffre::du_dossier(&dossier, &Dpapi);
+                assert_eq!(
+                    coffre.lire("dns-identifiants").unwrap().as_deref(),
+                    Some(r#"{"jeton":"jeton-duck-reel"}"#)
+                );
+                assert_eq!(
+                    coffre.lire("phrase-sauvegardes").unwrap().as_deref(),
+                    Some("phrase réelle é")
+                );
+                // Le fichier de secrets n'est plus lisible à l'ancienne : il est bien sous la protection du socle.
+                let fichier = fs::read(dossier.secrets().join("phrase-sauvegardes.dpapi")).unwrap();
+                assert!(DpapiAncien.deproteger(&fichier).is_err());
+            });
         }
     }
 }

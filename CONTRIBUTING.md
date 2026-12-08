@@ -23,6 +23,38 @@ rustup toolchain install
 `.work\sortie\`. Les deux passent avant tout commit. Le contrôle des dépendances Rust (`cargo deny`, règles dans
 `deny.toml`) demande cargo-deny ; sans lui, `tester.ps1` saute ce contrôle et le dit, et la CI le fait.
 
+## Dépanner l'exe
+
+**L'appli se ferme sans rien dire.** L'exe est compilé avec `panic = "abort"`. Depuis le socle v2.5.0, une panique
+laisse une ligne « plantage » au journal (message et endroit du code) et une boîte de Windows. Pour une version plus
+ancienne, ou pour la trace complète, lance l'exe en gardant sa sortie d'erreur :
+
+```powershell
+$env:RUST_BACKTRACE = '1'
+$exe = "$env:USERPROFILE\.Aria-Nom\programme\Aria-Nom.exe"
+Start-Process -FilePath $exe -RedirectStandardError "$env:TEMP\aria-panique.txt"
+```
+
+Refais le geste qui ferme l'appli, puis lis `$env:TEMP\aria-panique.txt`.
+
+**Rejouer une commande sans cliquer.** WebView2 ouvre un port de débogage, sur la boucle locale seulement, si on le
+lui demande au lancement :
+
+```powershell
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333 --remote-debugging-address=127.0.0.1'
+Start-Process -FilePath $exe
+```
+
+`http://127.0.0.1:9333/json` liste les pages de la fenêtre. Seule celle de la fenêtre principale accepte les
+commandes de l'appli : essaie d'abord une commande qui ne fait que lire. Dans sa console (par `edge://inspect`, ou en
+CDP) : `window.__TAURI_INTERNALS__.invoke('nom_de_commande', { … })`.
+Ce port donne la main sur l'appli à tout programme du poste : seulement pour un essai, l'appli fermée ensuite, et
+jamais dans un exe livré.
+
+**Un build qui casse alors que les tests passent.** `cargo test` et `clippy --all-targets` ajoutent les
+dev-dépendances, dont les fonctions s'additionnent à celles du code livré. `tester.ps1` lance aussi `cargo check`
+sans les tests ; en cas de doute, `.\build.ps1` tranche.
+
 ## Une pull request par sujet
 
 - Jamais de commit direct sur `main` : une branche courte depuis `main` à jour, puis une pull request.

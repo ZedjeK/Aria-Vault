@@ -27,12 +27,12 @@ ring = "0.17"
 scrypt = { version = "0.12", default-features = false }
 time = { version = "0.3.55", features = ["formatting", "local-offset", "macros", "parsing"] }
 zip = { version = "9.8.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-# Le serveur d'e-mails (src/courriel) : le TLS de Windows (SChannel), celui de `ureq`, déjà dans l'exe.
+# Le serveur d'e-mails (src/courriel) : le TLS de Windows (SChannel), celui du client HTTPS du socle, déjà dans l'exe.
 native-tls = { version = "0.2", default-features = false }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # Le socle partagé des applis Aria (décision 0007). Dans le dépôt modèle, par son chemin ; init.ps1 le remplace par
 # la dépendance git du dépôt modèle, épinglée par le tag de sa version.
-aria-coeur = { git = "https://github.com/ZedjeK/Aria-Modele", tag = "v2.4.0", features = ["fenetre"] }
+aria-coeur = { git = "https://github.com/ZedjeK/Aria-Modele", tag = "v2.6.0", features = ["fenetre"] }
 # Le moteur (src/moteur) : décompression gzip en Rust, comme le zip du socle (zlib-rs, aucun C à compiler), lecture
 # de l'archive tar de l'interface web de Vaultwarden (sans xattr), erreurs en français.
 flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
@@ -45,8 +45,6 @@ sha2 = "0.11.1"
 tar = { version = "0.4.46", default-features = false }
 tauri = { version = "2.12.7", features = ["tray-icon"] }
 thiserror = "2.0.21"
-# Les requêtes aux fournisseurs DNS (src/dns) : le client HTTP du socle, avec SChannel et le proxy de Windows.
-ureq = { version = "3.5.2", default-features = false, features = ["native-tls", "win-system-proxy"] }
 # `macros` : le relais et le service du coffre utilisent `tokio::select!`. Les dépendances de développement l'activaient déjà,
 # ce qui cachait son absence à `cargo test` et `cargo clippy --all-targets` : seul un vrai `cargo build` échouait.
 tokio = { version = "1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
