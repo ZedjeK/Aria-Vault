@@ -3,6 +3,34 @@
 Un bloc par version, le plus récent en haut. Les notes complètes d'une version
 sont dans `docs/releases/`.
 
+## 0.9.2
+
+Les notes complètes sont dans `docs/releases/v0.9.2.md`.
+
+### Ajouté
+
+- « Ouvrir le coffre » : un bouton sur l'accueil et une ligne dans le menu de l'icône.
+- L'icône de notification, son infobulle et son menu disent où en est le coffre.
+- La cartouche de la famille Aria comme logo et icône, avec un coffre-fort pour symbole.
+- Le fond animé « Verrouillage » : des blocs chiffrés qui se verrouillent en cadenas.
+
+### Corrigé
+
+- L'icône restait sur « rien d'actif » alors que le coffre servait.
+- À la petite taille de la fenêtre, l'état en direct passait sous les boutons : deux pastilles au lieu de trois.
+- Une bande turquoise sous la tuile la plus courte de l'accueil.
+
+### Modifié
+
+- Socle v2.6.0 : fenêtre déplaçable par toute la bande du haut, « Démarrer avec Windows » coché seulement si Windows
+  lance cet exe, fond en pause fenêtre réduite, fenêtre vide signalée.
+- Tauri 2.13.
+
+### Sécurité
+
+- `serde_json` 1.0.157 (RUSTSEC-2026-0649) ; la fonction concernée n'est pas utilisée.
+- Les requêtes aux fournisseurs DNS partent en HTTPS seulement et s'annoncent « Aria-Vault/version ».
+
 ## 0.9.1
 
 Correctif de la préversion 0.9.0, qui n'a jamais été proposée par les mises à jour : la 0.9.1 est la première version du

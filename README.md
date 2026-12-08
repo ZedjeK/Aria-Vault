@@ -110,7 +110,8 @@ Au premier lancement, un assistant présente l'appli et règle l'essentiel ; il 
 
 ## Au quotidien
 
-- **Accueil** : l'état du coffre, de l'adresse IP et de la dernière sauvegarde.
+- **Accueil** : l'état du coffre, de l'adresse IP et de la dernière sauvegarde. « Ouvrir le coffre » l'ouvre dans ton
+  navigateur ; la même ligne est dans le menu de l'icône de notification.
 - **Services** : la synchronisation instantanée des téléphones, les e-mails (avec un e-mail de test), les inscriptions,
   les invitations, et « Empêcher la mise en veille » tant que le coffre sert. Vaultwarden lit ces réglages à son
   démarrage : « Appliquer et redémarrer le coffre » les lui fait lire.
