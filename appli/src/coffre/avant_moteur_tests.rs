@@ -197,6 +197,17 @@ fn un_dossier_de_sauvegardes_injoignable_donne_une_copie_a_cote() {
 }
 
 #[test]
+fn un_coffre_repris_d_une_copie_ne_garde_pas_la_marque() {
+    // Sinon, revenir à une copie puis remonter de version ne recopierait rien.
+    let (_temp, dossier) = profil("base");
+    let donnees = dossier_du_coffre(&dossier);
+    lancer(&dossier, "1.38.0").0.unwrap();
+    let copie = copies_a_cote(&dossier).remove(0);
+    sauvegarde::importer(&copie, &donnees, time::macros::datetime!(2026-12-23 12:00)).unwrap();
+    assert!(!donnees.join(MARQUE).exists());
+}
+
+#[test]
 fn une_marque_etrangere_ou_illisible_fait_recopier() {
     let (_temp, dossier) = profil("base");
     let marque = dossier_du_coffre(&dossier).join(MARQUE);
