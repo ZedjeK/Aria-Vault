@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use aria_coeur::fenetre::Etat;
 use aria_coeur::installation::{self, Lancement};
-use aria_coeur::{Dossier, demarrage, identite, journal};
+use aria_coeur::{Dossier, demarrage, identite};
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{AppHandle, Manager, RunEvent, Wry};
 
@@ -104,7 +104,7 @@ async fn boucle(app: AppHandle) {
         }
         let avant = coffre.etat().clone();
         for ligne in coffre.surveiller(&domaine).await {
-            journal::consigner(service.dossier(), "coffre", &ligne);
+            crate::carnet::consigner(service.dossier(), "coffre", &ligne);
         }
         // Seulement si quelque chose a changé : l'interface n'a pas à être réveillée toutes les 30 secondes.
         if *coffre.etat() != avant {
@@ -117,7 +117,7 @@ async fn boucle(app: AppHandle) {
 async fn demarrer_au_lancement(app: &AppHandle, service: &ServiceCoffre) {
     let domaine = service.domaine();
     if domaine.is_empty() {
-        journal::consigner(
+        crate::carnet::consigner(
             service.dossier(),
             "coffre",
             "pas démarré : le domaine n'est pas réglé",
@@ -126,11 +126,13 @@ async fn demarrer_au_lancement(app: &AppHandle, service: &ServiceCoffre) {
     }
     let mut coffre = service.coffre.lock().await;
     match coffre.demarrer(&domaine).await {
-        Ok(()) => journal::consigner(service.dossier(), "coffre", "démarré au lancement"),
+        Ok(()) => crate::carnet::consigner(service.dossier(), "coffre", "démarré au lancement"),
         Err(erreur @ (ErreurCoffre::AncienneVersion(_) | ErreurCoffre::RepriseAFaire)) => {
-            journal::consigner(service.dossier(), "coffre", &format!("pas démarré : {erreur}"));
+            crate::carnet::consigner(service.dossier(), "coffre", &format!("pas démarré : {erreur}"));
         }
-        Err(erreur) => journal::consigner(service.dossier(), "coffre", &format!("pas démarré : {erreur}")),
+        Err(erreur) => {
+            crate::carnet::consigner(service.dossier(), "coffre", &format!("pas démarré : {erreur}"))
+        }
     }
     service.terminer(app, &coffre);
 }

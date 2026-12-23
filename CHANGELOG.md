@@ -9,6 +9,8 @@ sont dans `docs/releases/`.
 
 - Les bibliothèques de Windows ne se chargent plus que depuis Windows : un fichier posé à côté de l'exe n'en prend pas
   la place.
+- Le diagnostic à coller dans un bug public ne recopie plus les réglages de Vault, et le journal ne note plus ton
+  domaine, tes adresses e-mail, ton serveur d'envoi ni ton dossier de sauvegardes.
 
 ### Modifié
 

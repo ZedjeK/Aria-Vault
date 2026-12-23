@@ -5,6 +5,7 @@
 // Pas de console derrière la fenêtre, sauf en débogage.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod carnet;
 mod certificat;
 mod coffre;
 mod courriel;
@@ -92,6 +93,9 @@ fn main() {
                 coffre::ip::verifier_l_ip_maintenant,
             ],
         )
+        // Les réglages de Vault (domaine, e-mail, serveur d'envoi) ne sortent pas dans le diagnostic ; `carnet` en
+        // fait autant pour les lignes du journal.
+        .diagnostic_sans_reglages_propres()
         // « Ouvrir le coffre » dans le menu de l'icône (voir `coffre::presence`).
         .menu_icone(coffre::presence::MENU)
         .sur_menu(coffre::commandes::sur_menu)

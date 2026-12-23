@@ -213,7 +213,7 @@ pub fn enregistrer_le_domaine(
     saisie: SaisieDuDomaine,
 ) -> Result<Parametres, ErreursDeSaisie> {
     let parametres = ranger_le_domaine(&etat.dossier, &saisie)?;
-    aria_coeur::journal::consigner(
+    crate::carnet::consigner(
         &etat.dossier,
         "réglages",
         "domaine et fournisseur DNS enregistrés",
@@ -228,7 +228,7 @@ pub fn enregistrer_les_identifiants_dns(
     valeurs: BTreeMap<String, String>,
 ) -> Result<(), ErreursDeSaisie> {
     ranger_les_identifiants_dns(&etat.dossier, &Dpapi, &valeurs)?;
-    aria_coeur::journal::consigner(
+    crate::carnet::consigner(
         &etat.dossier,
         "réglages",
         "identifiants du fournisseur DNS enregistrés",

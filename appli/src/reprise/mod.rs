@@ -35,7 +35,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use aria_coeur::identite::Identite;
 use aria_coeur::reprise::{Bilan, TEMOIN, bilan as bilan_fait};
 use aria_coeur::secrets::{Coffre, Protection};
-use aria_coeur::{Dossier, Reglages, donnees, journal};
+use aria_coeur::{Dossier, Reglages, donnees};
 use serde_json::{Value, json};
 
 use crate::parametres::SECRETS;
@@ -175,7 +175,7 @@ pub fn reprendre(
     };
     if !config.is_file() {
         ecrire_temoin(dossier, &bilan)?;
-        journal::consigner(dossier, "reprise", "rien à reprendre (pas de config.json)");
+        crate::carnet::consigner(dossier, "reprise", "rien à reprendre (pas de config.json)");
         return Ok(Some(bilan));
     }
     let texte = fs::read_to_string(&config).map_err(|e| Erreur::fichier("lecture de", &config, e))?;
@@ -222,7 +222,7 @@ pub fn reprendre(
 
     // Le témoin en dernier : tout ce qui précède est écrit.
     ecrire_temoin(dossier, &bilan)?;
-    journal::consigner(
+    crate::carnet::consigner(
         dossier,
         "reprise",
         &format!(
@@ -235,7 +235,7 @@ pub fn reprendre(
         ),
     );
     for ligne in &bilan.non_repris {
-        journal::consigner(dossier, "reprise", &format!("non repris : {ligne}"));
+        crate::carnet::consigner(dossier, "reprise", &format!("non repris : {ligne}"));
     }
     Ok(Some(bilan))
 }
@@ -334,6 +334,7 @@ pub fn diagnostic(arguments: impl IntoIterator<Item = OsString>, identite: Ident
 mod tests {
     use super::ancienne::tests::{AncienneImitation, bloc, bloc_d_un_autre_compte, config_complete};
     use super::*;
+    use aria_coeur::journal;
 
     /// La protection de la nouvelle version, imitée. `en_panne` : elle refuse de chiffrer.
     struct NouvelleImitation {
