@@ -3,6 +3,13 @@
 Un bloc par version, le plus récent en haut. Les notes complètes d'une version
 sont dans `docs/releases/`.
 
+## Non publié
+
+### Corrigé
+
+- Aria Vault consommait du processeur sans rien faire, même fenêtre réduite ou rangée dans l'icône : les tirets du
+  schéma de l'accueil ne bougent plus.
+
 ## 0.9.2
 
 Les notes complètes sont dans `docs/releases/v0.9.2.md`.
