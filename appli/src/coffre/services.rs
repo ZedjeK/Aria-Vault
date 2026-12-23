@@ -219,7 +219,7 @@ pub fn enregistrer_le_push(
     saisie: SaisieDuPush,
 ) -> Result<Parametres, ErreursDeSaisie> {
     let parametres = ranger_le_push(&etat.dossier, &Dpapi, &saisie)?;
-    aria_coeur::journal::consigner(
+    crate::carnet::consigner(
         &etat.dossier,
         "services",
         "synchronisation instantanée enregistrée",
@@ -231,7 +231,7 @@ pub fn enregistrer_le_push(
 #[tauri::command]
 pub fn desactiver_le_push(etat: State<'_, Etat>) -> Result<Parametres, ErreursDeSaisie> {
     let parametres = retirer_le_push(&etat.dossier, &Dpapi)?;
-    aria_coeur::journal::consigner(
+    crate::carnet::consigner(
         &etat.dossier,
         "services",
         "synchronisation instantanée désactivée",
@@ -269,7 +269,7 @@ pub fn regler_un_interrupteur_du_coffre(
             if actif { "activée" } else { "désactivée" },
         ),
     };
-    aria_coeur::journal::consigner(&etat.dossier, "services", &format!("{nom} : {dit}"));
+    crate::carnet::consigner(&etat.dossier, "services", &format!("{nom} : {dit}"));
     if interrupteur == Interrupteur::Veille {
         service.regler_la_veille();
     }

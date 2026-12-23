@@ -18,7 +18,7 @@ use std::time::Duration;
 use aria_coeur::fenetre::{FENETRE, icone, taches};
 use aria_coeur::reprise::Bilan;
 use aria_coeur::secrets::Dpapi;
-use aria_coeur::{Dossier, Reglages, journal};
+use aria_coeur::{Dossier, Reglages};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Mutex;
@@ -116,7 +116,7 @@ impl ServiceCoffre {
         let parametres: Parametres = Reglages::charger(&self.dossier).de_l_appli();
         let servi = matches!(self.apercu().etat.moteur, EtatMoteur::Actif { .. });
         if let Err(message) = crate::eveil::regler(parametres.empecher_veille && servi) {
-            journal::consigner(&self.dossier, "veille", &message);
+            crate::carnet::consigner(&self.dossier, "veille", &message);
         }
     }
 
@@ -157,7 +157,7 @@ pub fn sur_menu(app: &AppHandle, id: &str) {
         return;
     };
     if let Err(message) = ouvrir(&service) {
-        journal::consigner(service.dossier(), "coffre", &message);
+        crate::carnet::consigner(service.dossier(), "coffre", &message);
     }
 }
 
@@ -215,7 +215,7 @@ pub async fn fermer_l_ancienne_version(
     .map_err(|e| format!("la fermeture s'est interrompue ({e})"))?;
     let message = resultat.message(VERSION);
     if let Some(ligne) = &message {
-        journal::consigner(service.dossier(), "relève", ligne);
+        crate::carnet::consigner(service.dossier(), "relève", ligne);
     }
     if !resultat.libre() {
         let raison = message.unwrap_or_default();
@@ -299,7 +299,7 @@ pub async fn demarrer_le_coffre(
     service.terminer(&app, &coffre);
     match resultat {
         Ok(()) => {
-            journal::consigner(service.dossier(), "coffre", "démarré");
+            crate::carnet::consigner(service.dossier(), "coffre", "démarré");
             tache.finir(Ok("coffre démarré".to_owned()));
             Ok(service.apercu())
         }
@@ -309,7 +309,7 @@ pub async fn demarrer_le_coffre(
         }
         Err(erreur) => {
             let message = erreur.to_string();
-            journal::consigner(service.dossier(), "coffre", &message);
+            crate::carnet::consigner(service.dossier(), "coffre", &message);
             tache.finir(Err(message.clone()));
             Err(message)
         }
@@ -326,7 +326,7 @@ pub async fn arreter_le_coffre(
     service.commencer(&app, "Arrêt du coffre");
     coffre.arreter().await;
     service.terminer(&app, &coffre);
-    journal::consigner(service.dossier(), "coffre", "arrêté");
+    crate::carnet::consigner(service.dossier(), "coffre", "arrêté");
     Ok(service.apercu())
 }
 
@@ -353,7 +353,7 @@ pub async fn appliquer_les_reglages(
     service.terminer(&app, &coffre);
     match resultat {
         Ok(()) => {
-            journal::consigner(
+            crate::carnet::consigner(
                 service.dossier(),
                 "coffre",
                 "redémarré pour appliquer les réglages",
@@ -367,7 +367,7 @@ pub async fn appliquer_les_reglages(
         }
         Err(erreur) => {
             let message = erreur.to_string();
-            journal::consigner(service.dossier(), "coffre", &message);
+            crate::carnet::consigner(service.dossier(), "coffre", &message);
             tache.finir(Err(message.clone()));
             Err(message)
         }
@@ -398,12 +398,12 @@ pub async fn obtenir_le_certificat(
     service.terminer(&app, &coffre);
     match resultat {
         Ok(()) => {
-            journal::consigner(service.dossier(), "certificat", "certificat obtenu");
+            crate::carnet::consigner(service.dossier(), "certificat", "certificat obtenu");
             tache.finir(Ok("certificat obtenu".to_owned()));
             Ok(service.apercu())
         }
         Err(message) => {
-            journal::consigner(
+            crate::carnet::consigner(
                 service.dossier(),
                 "certificat",
                 &format!("non obtenu : {message}"),

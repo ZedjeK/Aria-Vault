@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use aria_coeur::fenetre::Etat;
 use aria_coeur::secrets::{Coffre, Dpapi, Protection};
-use aria_coeur::{Dossier, Reglages, journal};
+use aria_coeur::{Dossier, Reglages};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -392,7 +392,7 @@ pub fn exporter_les_reglages(
     let destination = chemin_de_l_export(&chemin)?;
     let donnees = exporter(&etat.dossier, &Dpapi, &phrase)?;
     ecrire_l_export(&destination, &donnees)?;
-    journal::consigner(
+    crate::carnet::consigner(
         &etat.dossier,
         "réglages",
         &format!(
@@ -418,7 +418,7 @@ pub fn importer_les_reglages(
         push: importe.contenu.push.is_some(),
         smtp: importe.contenu.smtp.is_some(),
     };
-    journal::consigner(
+    crate::carnet::consigner(
         &etat.dossier,
         "réglages",
         &format!(

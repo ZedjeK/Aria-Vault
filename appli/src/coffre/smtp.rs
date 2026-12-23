@@ -11,7 +11,7 @@
 
 use aria_coeur::fenetre::Etat;
 use aria_coeur::secrets::{Coffre, Dpapi, Protection};
-use aria_coeur::{Dossier, Reglages, journal};
+use aria_coeur::{Dossier, Reglages};
 use serde::Deserialize;
 use tauri::State;
 
@@ -298,7 +298,7 @@ pub fn enregistrer_le_smtp(
     saisie: SaisieDuSmtp,
 ) -> Result<Parametres, ErreursDeSaisie> {
     let parametres = ranger_le_smtp(&etat.dossier, &Dpapi, &saisie)?;
-    journal::consigner(&etat.dossier, "services", "serveur d'e-mails enregistré");
+    crate::carnet::consigner(&etat.dossier, "services", "serveur d'e-mails enregistré");
     Ok(parametres)
 }
 
@@ -306,7 +306,7 @@ pub fn enregistrer_le_smtp(
 #[tauri::command]
 pub fn desactiver_le_smtp(etat: State<'_, Etat>) -> Result<Parametres, ErreursDeSaisie> {
     let parametres = retirer_le_smtp(&etat.dossier, &Dpapi)?;
-    journal::consigner(&etat.dossier, "services", "e-mails désactivés");
+    crate::carnet::consigner(&etat.dossier, "services", "e-mails désactivés");
     Ok(parametres)
 }
 
@@ -319,22 +319,17 @@ pub async fn tester_le_smtp(etat: State<'_, Etat>, destinataire: String) -> Resu
         "" => serveur.de.clone(),
         autre => autre.to_owned(),
     };
-    let pour_le_journal = destinataire.clone();
     let resultat = tokio::task::spawn_blocking(move || courriel::tester(&serveur, &destinataire))
         .await
         .map_err(|e| format!("l'envoi s'est interrompu ({e})"))?;
     match resultat {
         Ok(()) => {
-            journal::consigner(
-                &dossier,
-                "services",
-                &format!("e-mail de test envoyé à {pour_le_journal}"),
-            );
+            crate::carnet::consigner(&dossier, "services", "e-mail de test envoyé");
             Ok(())
         }
         Err(erreur) => {
             let message = erreur.to_string();
-            journal::consigner(&dossier, "services", &format!("e-mail de test : {message}"));
+            crate::carnet::consigner(&dossier, "services", &format!("e-mail de test : {message}"));
             Err(message)
         }
     }

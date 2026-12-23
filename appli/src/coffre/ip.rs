@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use aria_coeur::fenetre::Etat as EtatDeLApplication;
 use aria_coeur::secrets::{Coffre, Dpapi, Protection};
-use aria_coeur::{Dossier, Reglages, journal};
+use aria_coeur::{Dossier, Reglages};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
@@ -158,9 +158,9 @@ pub async fn verifier_l_ip_maintenant(app: AppHandle) -> Result<ResultatDeLaVeri
     .await
     .map_err(|e| format!("la vérification s'est interrompue ({e})"))?;
     match &resultat {
-        Ok(Some(message)) => journal::consigner(&dossier, "ip", message),
+        Ok(Some(message)) => crate::carnet::consigner(&dossier, "ip", message),
         Ok(None) => {}
-        Err(erreur) => journal::consigner(&dossier, "ip", &format!("IP publiée : {erreur}")),
+        Err(erreur) => crate::carnet::consigner(&dossier, "ip", &format!("IP publiée : {erreur}")),
     }
     let apercu = app.state::<ServiceIp>().apercu();
     let pour_la_vue = dossier.clone();
@@ -188,12 +188,12 @@ pub async fn boucle(app: AppHandle) {
         if let Some(dossier) = app.try_state::<EtatDeLApplication>().map(|e| e.dossier.clone()) {
             match resultat {
                 Ok(Ok(Some(message))) => {
-                    journal::consigner(&dossier, "ip", &message);
+                    crate::carnet::consigner(&dossier, "ip", &message);
                     derniere_erreur.clear();
                 }
                 Ok(Ok(None)) => derniere_erreur.clear(),
                 Ok(Err(erreur)) if erreur != derniere_erreur => {
-                    journal::consigner(&dossier, "ip", &format!("IP publiée : {erreur}"));
+                    crate::carnet::consigner(&dossier, "ip", &format!("IP publiée : {erreur}"));
                     derniere_erreur = erreur;
                 }
                 // La même erreur que la fois d'avant, ou un fil de passe interrompu : rien de plus à dire.

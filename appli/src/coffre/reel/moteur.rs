@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aria_coeur::Dossier;
-use aria_coeur::journal;
 use aria_coeur::secrets::Dpapi;
 
 use super::options::options_du_moteur;
@@ -40,7 +39,7 @@ impl Moteur for MoteurReel {
         tokio::task::spawn_blocking(move || {
             let resultat = options_du_moteur(&dossier, &Dpapi)?;
             for avertissement in &resultat.avertissements {
-                journal::consigner(&dossier, "moteur", avertissement);
+                crate::carnet::consigner(&dossier, "moteur", avertissement);
             }
             let archives = vaultwarden::archives().map_err(|e| e.to_string())?;
             let moteur = dossier.cache().join("moteur");
@@ -54,7 +53,7 @@ impl Moteur for MoteurReel {
                         archives: &archives,
                         delai: DELAI,
                     },
-                    &mut |ligne| journal::consigner(&dossier, "moteur", ligne),
+                    &mut |ligne| crate::carnet::consigner(&dossier, "moteur", ligne),
                 )
                 .map_err(|e| e.to_string())?;
             Ok(InfoMoteur {

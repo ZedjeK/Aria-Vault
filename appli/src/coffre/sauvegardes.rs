@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use aria_coeur::fenetre::{Etat, taches};
 use aria_coeur::secrets::{Coffre, Dpapi, Protection};
-use aria_coeur::{Dossier, Reglages, journal};
+use aria_coeur::{Dossier, Reglages};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use time::OffsetDateTime;
@@ -267,7 +267,7 @@ async fn coffre_en_pause<R: Send + 'static>(
     let tournait = matches!(coffre.etat().moteur, EtatMoteur::Actif { .. });
     service.commencer(app, operation);
     if tournait {
-        journal::consigner(
+        crate::carnet::consigner(
             service.dossier(),
             "sauvegarde",
             &format!("coffre mis en pause : {operation}"),
@@ -282,7 +282,7 @@ async fn coffre_en_pause<R: Send + 'static>(
         && !domaine.is_empty()
         && let Err(erreur) = coffre.demarrer(&domaine).await
     {
-        journal::consigner(
+        crate::carnet::consigner(
             service.dossier(),
             "coffre",
             &format!("relance après {operation} : {erreur}"),
@@ -308,7 +308,7 @@ async fn sauvegarder(app: &AppHandle, service: &ServiceCoffre, protection: Dpapi
             None => {
                 let message =
                     "sauvegardes chiffrées activées, mais aucune phrase ne se relit : choisis-la de nouveau";
-                journal::consigner(
+                crate::carnet::consigner(
                     &dossier,
                     "sauvegarde",
                     &format!("sauvegarde impossible : {message}"),
@@ -342,13 +342,13 @@ async fn sauvegarder(app: &AppHandle, service: &ServiceCoffre, protection: Dpapi
         Ok((info, purge)) => {
             let taille = taille_lisible(info.taille);
             let chiffree = if info.chiffree { " chiffrée" } else { "" };
-            journal::consigner(
+            crate::carnet::consigner(
                 &dossier,
                 "sauvegarde",
                 &format!("sauvegarde{chiffree} créée : {} ({taille})", info.nom),
             );
             match purge {
-                Ok(supprimees) if !supprimees.is_empty() => journal::consigner(
+                Ok(supprimees) if !supprimees.is_empty() => crate::carnet::consigner(
                     &dossier,
                     "sauvegarde",
                     &format!(
@@ -357,14 +357,14 @@ async fn sauvegarder(app: &AppHandle, service: &ServiceCoffre, protection: Dpapi
                     ),
                 ),
                 Ok(_) => {}
-                Err(erreur) => journal::consigner(&dossier, "sauvegarde", &erreur),
+                Err(erreur) => crate::carnet::consigner(&dossier, "sauvegarde", &erreur),
             }
             noter_la_date(&dossier);
             tache.finir(Ok(format!("{} ({taille})", info.nom)));
             Ok(info)
         }
         Err(message) => {
-            journal::consigner(
+            crate::carnet::consigner(
                 &dossier,
                 "sauvegarde",
                 &format!("sauvegarde impossible : {message}"),
@@ -381,7 +381,7 @@ fn noter_la_date(dossier: &Dossier) {
     let mut parametres: Parametres = reglages.de_l_appli();
     parametres.derniere_sauvegarde = OffsetDateTime::now_utc().format(&Rfc3339).ok();
     if let Err(e) = enregistrer(dossier, &mut reglages, &parametres) {
-        journal::consigner(
+        crate::carnet::consigner(
             dossier,
             "sauvegarde",
             &format!(
@@ -431,7 +431,7 @@ pub fn regler_le_dossier_des_sauvegardes(
     chemin: String,
 ) -> Result<Parametres, ErreursDeSaisie> {
     let parametres = ranger_le_dossier(&etat.dossier, &chemin)?;
-    journal::consigner(
+    crate::carnet::consigner(
         &etat.dossier,
         "sauvegarde",
         &format!("dossier des sauvegardes : {}", parametres.dossier_sauvegarde),
@@ -463,7 +463,7 @@ pub fn regler_le_chiffrement_des_sauvegardes(
     phrase: String,
 ) -> Result<Parametres, ErreursDeSaisie> {
     let parametres = ranger_le_chiffrement(&etat.dossier, &Dpapi, actif, &phrase)?;
-    journal::consigner(
+    crate::carnet::consigner(
         &etat.dossier,
         "sauvegarde",
         if actif {
@@ -548,7 +548,7 @@ pub async fn restaurer_une_sauvegarde(
             });
         }
         Err(erreur) => {
-            journal::consigner(
+            crate::carnet::consigner(
                 &dossier,
                 "sauvegarde",
                 &format!("restauration de {nom} : {erreur}"),
@@ -616,14 +616,14 @@ fn conclure(
         Ok(ancien) => {
             let ancien = ancien.map(|a| a.to_string_lossy().into_owned());
             if let Some(a) = &ancien {
-                journal::consigner(dossier, "sauvegarde", &format!("ancien coffre mis de côté : {a}"));
+                crate::carnet::consigner(dossier, "sauvegarde", &format!("ancien coffre mis de côté : {a}"));
             }
-            journal::consigner(dossier, "sauvegarde", &format!("{titre} terminée"));
+            crate::carnet::consigner(dossier, "sauvegarde", &format!("{titre} terminée"));
             tache.finir(Ok(format!("{titre} terminée")));
             Ok(ancien)
         }
         Err(message) => {
-            journal::consigner(dossier, "sauvegarde", &format!("{titre} : {message}"));
+            crate::carnet::consigner(dossier, "sauvegarde", &format!("{titre} : {message}"));
             tache.finir(Err(message.clone()));
             Err(message)
         }
@@ -637,9 +637,11 @@ fn conclure(
 /// Au lancement, avant Vaultwarden : termine ou annule un remplacement du coffre interrompu (coupure, plantage).
 pub fn reparer_au_lancement(dossier: &Dossier) {
     match sauvegarde::reparer(&dossier_du_coffre(dossier)) {
-        Ok(Some(message)) => journal::consigner(dossier, "sauvegarde", &message),
+        Ok(Some(message)) => crate::carnet::consigner(dossier, "sauvegarde", &message),
         Ok(None) => {}
-        Err(erreur) => journal::consigner(dossier, "sauvegarde", &format!("réparation du coffre : {erreur}")),
+        Err(erreur) => {
+            crate::carnet::consigner(dossier, "sauvegarde", &format!("réparation du coffre : {erreur}"))
+        }
     }
 }
 
@@ -663,7 +665,7 @@ async fn passage_quotidien(app: &AppHandle) {
     if !est_due(&parametres, OffsetDateTime::now_utc(), coffre_present) {
         return;
     }
-    journal::consigner(&dossier, "sauvegarde", "sauvegarde quotidienne");
+    crate::carnet::consigner(&dossier, "sauvegarde", "sauvegarde quotidienne");
     // Une erreur est déjà au journal, avec son message : la sauvegarde quotidienne n'a personne à qui la montrer.
     let _ = sauvegarder(app, &service, Dpapi).await;
 }
