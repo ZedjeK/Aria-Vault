@@ -260,7 +260,7 @@
     letter-spacing: 0.02em;
   }
 
-  /* Le schéma : quatre étapes reliées par trois liens, qui avancent quand une requête peut les traverser. */
+  /* Le schéma : quatre étapes reliées par trois liens, en tirets cyan quand une requête peut les traverser. */
   .flux {
     display: grid;
     grid-template-columns: 1fr 40px 1fr 40px 1fr 40px 1fr;
@@ -307,20 +307,9 @@
     background: var(--ligne);
   }
 
+  /* Des tirets fixes, sans animation : leur mouvement repeignait la fenêtre à chaque image, même réduite ou rangée
+     dans l'icône (contrat, « Sobriété »). */
   .lien.actif {
     background: repeating-linear-gradient(90deg, var(--cyan) 0 8px, transparent 8px 16px);
-    animation: avance 0.7s linear infinite;
-  }
-
-  @keyframes avance {
-    to {
-      background-position: 16px 0;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .lien.actif {
-      animation: none;
-    }
   }
 </style>
