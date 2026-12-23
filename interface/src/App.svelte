@@ -3,8 +3,8 @@
   de mise à jour, le Journal et les Paramètres ; l'appli donne son logo, ses familles de pages, ses pastilles d'état
   et ses pages.
 
-  L'état du coffre vient du Rust : lu au chargement, puis poussé par l'événement `coffre-etat` à chaque changement,
-  même pendant une opération longue.
+  L'état du coffre vient du Rust : poussé par l'événement `coffre-etat` à chaque changement, même pendant une
+  opération longue, et lu au chargement, une fois l'abonnement posé.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -22,6 +22,7 @@
   import { pastillesDuCoffre } from './lib/coffre';
   import { verrouillage } from './lib/motif';
   import { processusDuMoteur, reglagesAAppliquer } from './lib/services';
+  import { suivre } from './lib/suivi';
   import Accueil from './pages/Accueil.svelte';
   import Https from './pages/Https.svelte';
   import Sauvegardes from './pages/Sauvegardes.svelte';
@@ -55,10 +56,12 @@
   const pastilles = $derived(pastillesDuCoffre(etat, maintenant));
   const aAppliquer = $derived(reglagesAAppliquer(etat, processusAuChangement));
 
+  const suivi = suivre<EtatCoffre>((nouveau) => (etat = nouveau));
+
   /** Relit l'état et les réglages ; une page l'appelle après chaque geste qui les change. */
   async function rafraichir() {
     try {
-      [etat, reglages] = await Promise.all([etatDuCoffre(), lireLesReglagesDuCoffre()]);
+      [, reglages] = await Promise.all([suivi.relire(etatDuCoffre), lireLesReglagesDuCoffre()]);
       erreurDeLecture = null;
     } catch (e) {
       erreurDeLecture = messageErreur(e);
@@ -66,12 +69,13 @@
   }
 
   onMount(() => {
-    void rafraichir();
     listeDesFournisseurs().then(
       (liste) => (fournisseurs = liste),
       (e) => (erreurDeLecture = messageErreur(e)),
     );
-    const arret = ecouterLeCoffre((nouveau) => (etat = nouveau));
+    // L'abonnement d'abord : un coffre qui démarre pendant le chargement ne passe pas inaperçu.
+    const arret = ecouterLeCoffre(suivi.recevoir);
+    void arret.then(rafraichir, rafraichir);
     const minuterie = setInterval(() => (maintenant = Math.floor(Date.now() / 1000)), 60_000);
     return () => {
       clearInterval(minuterie);

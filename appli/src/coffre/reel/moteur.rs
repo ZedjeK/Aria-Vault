@@ -11,8 +11,10 @@ use aria_coeur::Dossier;
 use aria_coeur::secrets::Dpapi;
 
 use super::options::options_du_moteur;
+use crate::coffre::avant_moteur::proteger_puis_lancer;
 use crate::coffre::{InfoMoteur, Moteur};
 use crate::moteur::service::{Demande, Service};
+use crate::moteur::{Erreur, processus};
 use crate::vaultwarden;
 
 /// Le temps laissé à Vaultwarden pour répondre : la première ouverture d'un gros coffre migre sa base.
@@ -42,20 +44,34 @@ impl Moteur for MoteurReel {
                 crate::carnet::consigner(&dossier, "moteur", avertissement);
             }
             let archives = vaultwarden::archives().map_err(|e| e.to_string())?;
+            let version = vaultwarden::version().map_err(|e| e.to_string())?;
             let moteur = dossier.cache().join("moteur");
             let donnees = dossier.racine().join("data");
-            let demarre = service
-                .demarrer(
-                    &Demande {
-                        moteur: &moteur,
-                        donnees: &donnees,
-                        options: &resultat.options,
-                        archives: &archives,
-                        delai: DELAI,
-                    },
-                    &mut |ligne| crate::carnet::consigner(&dossier, "moteur", ligne),
-                )
-                .map_err(|e| e.to_string())?;
+            // Avant toute copie : un moteur déjà lancé, ou un autre programme sur le port, tiendrait la base ouverte.
+            if service.est_actif() {
+                return Err(Erreur::DejaLance.to_string());
+            }
+            processus::port_libre(resultat.options.port).map_err(|e| e.to_string())?;
+            let demarre = proteger_puis_lancer(
+                &dossier,
+                &Dpapi,
+                &version,
+                &mut |ligne| crate::carnet::consigner(&dossier, "sauvegarde", ligne),
+                || {
+                    service
+                        .demarrer(
+                            &Demande {
+                                moteur: &moteur,
+                                donnees: &donnees,
+                                options: &resultat.options,
+                                archives: &archives,
+                                delai: DELAI,
+                            },
+                            &mut |ligne| crate::carnet::consigner(&dossier, "moteur", ligne),
+                        )
+                        .map_err(|e| e.to_string())
+                },
+            )?;
             Ok(InfoMoteur {
                 pid: demarre.pid,
                 port: resultat.options.port,

@@ -400,6 +400,8 @@ impl<H: Heritage, M: Moteur, C: Certificats, R: Relais> Coffre<H, M, C, R> {
 }
 
 #[cfg(windows)]
+pub mod avant_moteur;
+#[cfg(windows)]
 pub mod commandes;
 #[cfg(windows)]
 pub mod export;

@@ -57,6 +57,21 @@ pub fn archives() -> Result<Archives<'static>, Erreur> {
     })
 }
 
+/// La version de Vaultwarden embarquée, telle que le relevé de préparation la donne.
+///
+/// # Errors
+/// Le relevé est illisible ou ne la donne pas.
+pub fn version() -> Result<String, Erreur> {
+    let releve: Value =
+        serde_json::from_str(RELEVE).map_err(|e| Erreur::Releve(format!("illisible ({e})")))?;
+    releve
+        .get("vaultwarden")
+        .and_then(|o| o.get("version"))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| Erreur::Releve("vaultwarden.version manque".to_owned()))
+}
+
 /// Ce que l'exe embarque : tailles et empreintes recalculées sur les octets eux-mêmes, et le relevé que
 /// `tools\vaultwarden.ps1` y a joint. C'est ce que la release compare à la préparation de Vaultwarden.
 pub fn releve() -> Value {
