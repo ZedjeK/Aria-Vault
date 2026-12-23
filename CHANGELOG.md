@@ -5,8 +5,11 @@ sont dans `docs/releases/`.
 
 ## Non publié
 
+## 0.9.3
+
 ### Sécurité
 
+- Vaultwarden 1.38.0 corrige deux failles de gravité moyenne.
 - Les bibliothèques de Windows ne se chargent plus que depuis Windows : un fichier posé à côté de l'exe n'en prend pas
   la place.
 - Le diagnostic à coller dans un bug public ne recopie plus les réglages de Vault, et le journal ne note plus ton
@@ -14,6 +17,8 @@ sont dans `docs/releases/`.
 
 ### Modifié
 
+- Vaultwarden passe de 1.37.5 à 1.38.0, et son interface web à la version 2026.11.5. La base du coffre est
+  transformée au premier démarrage : pour revenir à la 0.9.2, il faut restaurer une sauvegarde faite avant.
 - Les champs de saisie ne soulignent plus l'orthographe.
 
 ### Corrigé
