@@ -12,6 +12,9 @@ fichiers.txt liste, un nom par ligne, tout ce que contient le dossier du zip (sa
 et les mises à jour copient exactement cette liste ; un exe lancé sans ce fichier à côté de lui ne propose pas de
 s'installer.
 
+Une appli qui publie d'autres fichiers (le paquet d'un moteur, une extension) les déclare dans tools\release-en-plus.txt
+et les pose dans .work\en-plus\ : chacun est rangé dans .work\release\en-plus\ avec son .sha256.
+
 Commun à toutes les stacks. La version vient de tools\version.ps1.
 
 Le zip est à plat, et c'est voulu (écart au modèle d'Aria-Modele, qui range tout dans un dossier racine) : l'installeur
@@ -27,7 +30,10 @@ $ErrorActionPreference = 'Stop'
 $racine = Split-Path -Parent $PSScriptRoot
 $nom = 'Aria-Vault'
 $version = "$(& (Join-Path $PSScriptRoot 'version.ps1') | Select-Object -Last 1)".Trim()
-if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Version inattendue : « $version ». Attendu : X.Y.Z." }
+# X.Y.Z, ou X.Y.Z-essai.N pour une version d'essai (décision 0014).
+if ($version -notmatch '\A\d+\.\d+\.\d+(-essai\.[1-9]\d*)?\z') {
+    throw "Version inattendue : « $version ». Attendu : X.Y.Z, ou X.Y.Z-essai.N."
+}
 
 $sortie = Join-Path $racine '.work\sortie'
 if (-not (Test-Path -LiteralPath $sortie) -or -not (Get-ChildItem -LiteralPath $sortie -Force)) {
@@ -87,3 +93,35 @@ $empreinte = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInva
 
 Write-Host "Zip       : $zip"
 Write-Host "Empreinte : $empreinte"
+
+# Les fichiers que l'appli joint à la release en plus du zip (tools\release-en-plus.txt) : build.ps1 les pose dans
+# .work\en-plus\, chacun part avec son .sha256, rangé dans .work\release\en-plus\.
+$enPlus = @(& (Join-Path $PSScriptRoot 'release-en-plus.ps1') -Version $version)
+$source = Join-Path $racine '.work\en-plus'
+if ((Test-Path -LiteralPath $source) -and ((Get-Item -LiteralPath $source -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw "$source est un lien ou une jonction : rien n'est joint. Retire-le, puis relance."
+}
+if ($enPlus.Count -gt 0) {
+    $destination = Join-Path $release 'en-plus'
+    New-Item -ItemType Directory -Path $destination | Out-Null
+    foreach ($fichier in $enPlus) {
+        if ($fichier -eq "$nom-$version.zip") { throw "tools\release-en-plus.txt : « $fichier » est le zip de l'appli, joint d'office." }
+        $origine = Join-Path $source $fichier
+        if (-not (Test-Path -LiteralPath $origine -PathType Leaf)) {
+            throw "tools\release-en-plus.txt déclare « $fichier », absent de .work\en-plus\ : build.ps1 ne l'a pas produit."
+        }
+        $trouve = Get-Item -LiteralPath $origine -Force
+        if ($trouve.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$origine est un lien : rien n'est joint." }
+        if ($trouve.Length -eq 0) { throw "$origine est vide : GitHub refuse un fichier vide." }
+        $cible = Join-Path $destination $fichier
+        Copy-Item -LiteralPath $origine -Destination $cible
+        $somme = (Get-FileHash -LiteralPath $cible -Algorithm SHA256).Hash.ToLowerInvariant()
+        [IO.File]::WriteAllText("$cible.sha256", "$somme  $fichier`n", (New-Object Text.UTF8Encoding($false)))
+        Write-Host "En plus   : $fichier ($somme)"
+    }
+}
+if (Test-Path -LiteralPath $source) {
+    foreach ($oublie in @(Get-ChildItem -LiteralPath $source -Force | Where-Object { $enPlus -notcontains $_.Name })) {
+        Write-Warning ".work\en-plus\$($oublie.Name) n'est pas déclaré dans tools\release-en-plus.txt : il ne part pas avec la release."
+    }
+}

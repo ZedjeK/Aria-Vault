@@ -14,6 +14,8 @@ active pour cette appli, l'exe n'est pas signé et Windows peut afficher un aver
   code source du tag de la version (jamais sur un essai à blanc). Aucun exe construit sur un poste n'est signé.
 - La signature est faite avant le zip, son empreinte SHA-256 et l'attestation de provenance : les trois portent sur
   l'exe signé.
+- La demande part d'un job à part du workflow, qui n'exécute aucun code du dépôt : le jeton d'envoi à SignPath n'est
+  jamais exposé au build ni à ses dépendances.
 - Chaque demande de signature est approuvée à la main dans SignPath par un approbateur avant d'aboutir.
 
 ## Rôles
