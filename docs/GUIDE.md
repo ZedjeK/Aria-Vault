@@ -91,7 +91,9 @@ pas : choisis-en une autre.
 
 Une appli Aria tourne avec tes droits. Si une opération précise exige ceux d'administrateur (régler le pare-feu, par
 exemple), Windows te demande ton accord dans sa propre fenêtre, pour cette seule opération ; refuser ne casse rien,
-l'opération n'est simplement pas faite. Le Journal note chaque demande.
+l'opération n'est simplement pas faite. Le Journal note chaque demande. Une appli qui en a besoin en permanence (sa
+fiche le dit) demande ton accord à chaque lancement, et s'installe dans `Program Files` plutôt que dans ton dossier : un
+programme sans droits ne peut pas y remplacer son exe.
 
 ## Échanges entre applis
 
@@ -106,4 +108,5 @@ Paramètres, « Désinstaller » : l'appli retire le démarrage avec Windows (s'
 pointe vers elle, puis `programme\` une fois fermée. Tes données restent dans `%USERPROFILE%\.Aria-<Nom>`, sauf si tu
 coches « Supprimer aussi mes données » : ce dossier est alors effacé une fois l'appli fermée (réglages, journal,
 sauvegardes et secrets compris, sans retour possible). Le dossier commun `%USERPROFILE%\.Aria`, partagé par les applis
-Aria, reste dans tous les cas. Si le dossier de l'appli est encore là après la fermeture, supprime-le à la main.
+Aria, reste dans tous les cas. Si le dossier de l'appli est encore là après la fermeture, supprime-le à la main, sauf
+les dossiers que l'appli te dit garder (des modèles, par exemple).

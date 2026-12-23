@@ -2,7 +2,9 @@
 
 Ce dépôt suit le contrat des applis de la famille, [docs/CONTRAT.md](docs/CONTRAT.md) : il fait foi. Une modification
 qui change un comportement met à jour le contrat (dans le dépôt modèle), la fiche projet, le README (dont « Limites à
-connaître ») et le CHANGELOG dans la même pull request.
+connaître ») et le CHANGELOG dans la même pull request. Le README décrit la version publiée : ce qui n'est pas encore
+sorti va dans « Non publié » du CHANGELOG, et dans le README seulement sous la mention « À partir de la version qui
+suivra la X.Y.Z » (contrat, principe 4).
 
 ## Langue
 
@@ -25,6 +27,10 @@ rustup toolchain install
 
 ## Dépanner l'exe
 
+**Lancer l'exe sans toucher à ton profil.** `.\tools\essai-profil.ps1 -Exe <exe> -Secrets <noms>` le lance dans un
+profil jetable, avec de fausses clés à la place de celles du coffre de Windows. Une appli sans secret passe
+`-Secrets @()`. L'appli installée peut rester ouverte pendant l'essai, à partir du socle v2.20.0.
+
 **L'appli se ferme sans rien dire.** L'exe est compilé avec `panic = "abort"`. Depuis le socle v2.5.0, une panique
 laisse une ligne « plantage » au journal (message et endroit du code) et une boîte de Windows. Pour une version plus
 ancienne, ou pour la trace complète, lance l'exe en gardant sa sortie d'erreur :
@@ -37,19 +43,18 @@ Start-Process -FilePath $exe -RedirectStandardError "$env:TEMP\aria-panique.txt"
 
 Refais le geste qui ferme l'appli, puis lis `$env:TEMP\aria-panique.txt`.
 
-**Rejouer une commande sans cliquer.** WebView2 ouvre un port de débogage, sur la boucle locale seulement, si on le
-lui demande au lancement :
+**Rejouer une commande sans cliquer.** Un exe compilé en débogage a les outils de développement de WebView2, que l'exe
+livré n'a pas. Une fois l'interface compilée (`.\build.ps1` le fait), lance-le dans un profil jetable :
 
 ```powershell
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333 --remote-debugging-address=127.0.0.1'
-Start-Process -FilePath $exe
+cargo build --locked -p aria-appli --features custom-protocol
+.\tools\essai-profil.ps1 -Exe .\target\debug\aria-appli.exe -Nom Aria-Nom -Secrets @() -Secondes 0
 ```
 
-`http://127.0.0.1:9333/json` liste les pages de la fenêtre. Seule celle de la fenêtre principale accepte les
-commandes de l'appli : essaie d'abord une commande qui ne fait que lire. Dans sa console (par `edge://inspect`, ou en
-CDP) : `window.__TAURI_INTERNALS__.invoke('nom_de_commande', { … })`.
-Ce port donne la main sur l'appli à tout programme du poste : seulement pour un essai, l'appli fermée ensuite, et
-jamais dans un exe livré.
+Dans la fenêtre principale, Ctrl+Maj+I ouvre la console, où une commande se lance par
+`window.__TAURI_INTERNALS__.invoke('nom_de_commande', { … })`. Essaie d'abord une commande qui ne fait que lire. Le port
+de débogage ne s'ouvre plus de l'extérieur : les versions récentes de WebView2 (vu avec la 159) ignorent la variable
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`.
 
 **Un build qui casse alors que les tests passent.** `cargo test` et `clippy --all-targets` ajoutent les
 dev-dépendances, dont les fonctions s'additionnent à celles du code livré. `tester.ps1` lance aussi `cargo check`
@@ -58,8 +63,10 @@ sans les tests ; en cas de doute, `.\build.ps1` tranche.
 ## Une pull request par sujet
 
 - Jamais de commit direct sur `main` : une branche courte depuis `main` à jour, puis une pull request.
-- Une pull request ne traite qu'un sujet ; un bug trouvé en chemin devient une issue.
-- Branches : `feat/…`, `fix/…`, `docs/…`, `ci/…`, `deps/…`, `securite/…`, `release/…`.
+- Une pull request ne traite qu'un sujet ; un bug trouvé en chemin devient une issue. Un projet (un lot de points
+  validé d'avance) compte pour un sujet : une branche `projet/<sujet>`, une seule pull request à la fin, avec le label
+  du changement le plus fort.
+- Branches : `feat/…`, `fix/…`, `docs/…`, `ci/…`, `deps/…`, `securite/…`, `release/…`, `projet/…`.
 - Titre « Sujet : détail » ; le corps dit quoi, pourquoi, la preuve (tests lancés, sortie utile) et ce qui n'a pas pu
   être vérifié. Une issue réglée se lie par `Closes #n`.
 - Un label par pull request, qui la range dans les notes de version :
@@ -79,6 +86,9 @@ sans les tests ; en cas de doute, `.\build.ps1` tranche.
 
 - `main` est protégée : pull request obligatoire, check `tests` exigé, alertes CodeQL de sévérité élevée bloquantes.
 - Une pull request se fusionne en « squash », seulement sur une CI verte.
+- `.\tools\fusionner.ps1 -Pr N` le fait : il attend les checks, fusionne la tête que tu as acceptée et aucune autre,
+  puis remet le poste au propre. Il refuse une pull request que ses checks ne prouvent pas ; `-Montrer` donne le plan
+  seul.
 - Une modification fusionnée qui casse quelque chose se défait par une nouvelle pull request (`git revert`), jamais en
   réécrivant `main`.
 
@@ -86,15 +96,34 @@ sans les tests ; en cas de doute, `.\build.ps1` tranche.
 
 La version vit à un seul endroit, lu par `.\tools\version.ps1`, et le tag `vX.Y.Z` lui est égal.
 
+`.\tools\preparer-version.ps1 -Version X.Y.Z` prépare les fichiers de l'étape 1 (`-Montrer` les liste sans rien
+écrire) ; il reste à relire les notes et à supprimer le commentaire du modèle. Pour une version d'essai
+(`X.Y.Z-essai.N`), il ne touche pas au CHANGELOG : les lignes restent dans « Non publié » jusqu'à la version publiée.
+
 1. Une pull request monte la version et ajoute les notes `docs/releases/vX.Y.Z.md` (à partir de
    `.github/release-notes.md`), complètes, avec « décompresse d'abord le zip » ; s'il y a un `Cargo.lock`,
-   `.\tools\licences-rust.ps1` régénère la liste des crates de `LICENCES-TIERS.txt`.
+   `.\tools\licences-rust.ps1` régénère la liste des crates de `LICENCES-TIERS.txt`. Une appli qui n'a pas ce script la
+   régénère avec sa propre commande de licences : la préparation le rappelle, sans la lancer. Les versions de
+   l'interface et de Rust que ce fichier cite sont corrigées par `.\tools\licences-versions.ps1 -Corriger`, que la
+   préparation lance.
 2. `.\tools\verifier-release.ps1 -Tag vX.Y.Z` vérifie les notes, la fiche et les licences.
 3. Le tag `vX.Y.Z`, posé sur le commit de fusion dans `main`, déclenche `release.yml` : tests, exe, zip, empreinte,
    attestation de provenance, puis une release en **brouillon**. Aucun workflow ne publie.
-4. Publication d'abord en prerelease, pour essayer la version sans l'annoncer : l'appli ne lit que la dernière
-   version publiée hors prerelease.
-5. Puis passage en version courante.
+4. `.\tools\publier.ps1 -Version X.Y.Z -Publier -Prerelease` publie d'abord en prerelease, pour essayer la version sans
+   l'annoncer : l'appli ne lit que la dernière version publiée hors prerelease.
+5. La recette (`docs/RECETTE.md`) cochée, la même commande sans `-Prerelease` la passe en version courante : les
+   utilisateurs sont prévenus. Les dernières cases de la recette se jouent juste après.
+
+`.\tools\publier.ps1 -Version X.Y.Z` pose le tag après ses contrôles et suit les runs ; si le réseau coupe le suivi,
+`-Suivre` le reprend sans toucher au tag. Il dit combien de commits sont venus depuis le dernier essai (à blanc, ou
+version d'essai) : le tag les ferait sortir sans que personne les ait essayés. `-Commit <sha>`, que `-WhatIf` donne,
+refuse le tag si une pull request a été fusionnée depuis tes contrôles.
+
+Avec `-Publier`, il contrôle la release avant d'y toucher, aux étapes 4 et 5 : empreintes, attestation, contenu du zip
+et manifeste de l'exe ; avec `-Secrets`, il lance aussi l'exe dans un profil jetable. Ajoute `-WhatIf` pour les
+contrôles seuls. Sans `-Prerelease`, un brouillon devient courant tout de suite. Une appli qui livre exprès un fichier
+hors de `fichiers.txt` (ou dans un sous-dossier) le déclare dans `tools\zip-en-plus.txt`, un chemin par ligne depuis le
+dossier du zip : le contrôle l'accepte, sans l'extraire.
 
 Essai à blanc, sans tag : `gh workflow run Release --ref main` construit le zip et liste ce qui manque encore.
 

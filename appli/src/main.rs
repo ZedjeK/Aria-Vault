@@ -9,8 +9,6 @@ mod certificat;
 mod coffre;
 mod courriel;
 mod dns;
-#[cfg(test)]
-mod essais;
 mod eveil;
 mod ipdyn;
 mod moteur;

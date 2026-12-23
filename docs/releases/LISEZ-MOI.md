@@ -6,5 +6,5 @@ s'il manque, aucune release n'est créée. `.\tools\verifier-release.ps1 -Tag v1
 notes, la fiche projet et les licences sont complètes.
 
 Pour une nouvelle version, pars du modèle `.github/release-notes.md`. Si l'appli a un `Cargo.lock`, régénère d'abord la
-liste des crates Rust de `LICENCES-TIERS.txt` par `.\tools\licences-rust.ps1` : `verifier-release.ps1` refuse une liste
-qui ne correspond plus à `Cargo.lock`.
+liste des crates Rust de `LICENCES-TIERS.txt` par `.\tools\licences-rust.ps1`, ou par la commande de licences de l'appli
+si elle n'a pas ce script : `verifier-release.ps1` refuse une liste qui ne correspond plus à `Cargo.lock`.

@@ -101,12 +101,10 @@ mod tests {
 
     #[test]
     fn un_bloc_du_socle_ne_se_relit_pas_a_l_ancienne() {
-        let nom = "un_bloc_du_socle_ne_se_relit_pas_a_l_ancienne";
-        crate::essais::avec_l_identite_de_l_appli(module_path!(), nom, || {
-            // L'entropie du socle (le nom de l'appli) est la raison d'être de ce module.
-            let chiffre = Dpapi.proteger(b"secret").unwrap();
-            assert!(DpapiAncien.deproteger(&chiffre).is_err());
-        });
+        // L'entropie du socle (le nom de l'appli) est la raison d'être de ce module.
+        aria_coeur::identite::definir(crate::IDENTITE).unwrap();
+        let chiffre = Dpapi.proteger(b"secret").unwrap();
+        assert!(DpapiAncien.deproteger(&chiffre).is_err());
     }
 
     #[test]

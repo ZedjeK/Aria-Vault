@@ -7,16 +7,19 @@ Le socle, ce sont les fichiers que toute appli garde identiques à ceux du dép�
 tools\socle.txt. Quand le modèle avance (une protection de plus, un contrôle de release de plus), rien ne le dit aux
 applis déjà créées : ce script le dit.
 
-Il lit la liste et les fichiers du modèle sur GitHub, à la pointe de sa branche par défaut : un clone local du modèle
-peut lui-même être en retard. Il ne modifie rien, ni dans le dossier vérifié ni sur GitHub.
+Il lit la liste et les fichiers du modèle sur GitHub, au tag que l'appli épingle (celui d'aria-coeur dans ses
+Cargo.toml) : ce que le modèle a changé depuis cette version n'est pas un retard, « Monter le socle » l'apportera. Une
+appli qui n'épingle aucun tag est comparée à la branche par défaut du modèle, et le script le dit. Il ne modifie rien,
+ni dans le dossier vérifié ni sur GitHub.
 
-    .\tools\verifier-socle.ps1                          compare ce dépôt au modèle, lu sur GitHub
+    .\tools\verifier-socle.ps1                          compare ce dépôt au modèle, au tag que l'appli épingle
     .\tools\verifier-socle.ps1 -Modele <dossier>        compare à un dossier (hors ligne, ou une branche du modèle)
     .\tools\verifier-socle.ps1 -Dossier ..\Aria-Atlas   vérifie un autre dossier que celui de ce script
-    .\tools\verifier-socle.ps1 -Ref v1.4.0             compare à une branche ou à un tag du modèle sur GitHub
+    .\tools\verifier-socle.ps1 -Ref main               compare à une branche ou à un autre tag du modèle sur GitHub
 
-Les fins de ligne ne comptent pas : un fichier est « identique » quand son texte l'est.
-Code de retour : 0 si tout est identique, 1 s'il y a un écart.
+Les fins de ligne ne comptent pas : un fichier est « identique » quand son texte l'est. Les workflows du socle ont des
+marqueurs propres à chaque appli : seule leur présence est vérifiée.
+Code de retour : 0 si tout est identique et présent, 1 s'il y a un écart.
 
 La lecture sur GitHub a besoin de gh. Le dépôt modèle est public : aucun droit particulier n'est demandé.
 #>
@@ -26,7 +29,7 @@ param(
     [string]$Dossier,
     # Le modèle : un dossier, ou un dépôt GitHub « proprietaire/nom ». Par défaut : le dépôt modèle des applis Aria.
     [string]$Modele,
-    # Sur GitHub seulement : la branche ou le tag du modèle à lire. Par défaut : sa branche par défaut.
+    # Sur GitHub seulement : la branche ou le tag du modèle à lire. Par défaut : le tag que l'appli épingle.
     [string]$Ref
 )
 
@@ -56,6 +59,20 @@ function Chemin-Sur([string]$chemin) {
     return $chemin -match '\A[\w.-]+(/[\w.-]+)*\z' -and $chemin -notmatch '(\A|/)\.\.?(/|\z)'
 }
 
+# Le tag du modèle que l'appli épingle (vX.Y.Z), lu par monter-socle.ps1 dans les Cargo.toml que git suit. $null, avec
+# la raison en avertissement, si aucun ne se lit : pas encore sur le socle, ou deux crates à deux versions.
+function Lire-TagEpingle([string]$dossier, [string]$lecteur) {
+    if (-not (Test-Path -LiteralPath $lecteur -PathType Leaf)) {
+        Write-Warning 'tools\monter-socle.ps1 manque : le tag épinglé ne se lit pas, comparaison à la branche par défaut du modèle.'
+        return $null
+    }
+    try { return "v$(& $lecteur -Action Lire -Depot $dossier)" }
+    catch {
+        Write-Warning "Aucun tag épinglé ($($_.Exception.Message)) Comparaison à la branche par défaut du modèle."
+        return $null
+    }
+}
+
 # Les octets d'un fichier du modèle, ou $null s'il n'y est pas.
 function Lire-Modele([string]$chemin) {
     if ($modeleLocal) {
@@ -68,15 +85,20 @@ function Lire-Modele([string]$chemin) {
     $ErrorActionPreference = 'Continue'
     $adresse = "repos/$Modele/contents/$chemin"
     if ($Ref) { $adresse += "?ref=$([uri]::EscapeDataString($Ref))" }
-    $tout = @(gh api $adresse --jq .content 2>&1)
-    $code = $LASTEXITCODE
-    $erreurs = @($tout | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
-    $sortie = @($tout | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] })
-    if ($code -ne 0) {
-        if (($erreurs -join ' ') -match 'HTTP 404') { return $null }
-        throw "Lecture impossible : $chemin dans $Modele ($($erreurs -join ' '))"
+    # Une coupure ou une erreur 5xx se relit, de plus en plus espacée ; un refus (4xx, sauf 408 et 429) ne changera pas.
+    foreach ($pause in 2, 5, 15, 0) {
+        $tout = @(gh api $adresse --jq .content 2>&1)
+        $code = $LASTEXITCODE
+        if ($code -eq 0) {
+            return , [Convert]::FromBase64String((@($tout | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] }) -join ''))
+        }
+        $erreurs = @($tout | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | ForEach-Object { "$_" }) -join ' '
+        if ($erreurs -match 'HTTP 404') { return $null }
+        if ($pause -eq 0 -or $erreurs -match 'HTTP 4(?!08|29)\d\d') { break }
+        Write-Host "  GitHub ne répond pas ($chemin), nouvel essai dans $pause s…"
+        Start-Sleep -Seconds $pause
     }
-    return , [Convert]::FromBase64String(($sortie -join ''))
+    throw "Lecture impossible : $chemin dans $Modele ($erreurs)"
 }
 
 # Le texte d'un fichier, fins de ligne ramenées à LF. Le BOM, s'il y en a un, fait partie du texte : un script
@@ -87,6 +109,7 @@ function Texte([byte[]]$octets) {
 
 $origine = $Modele
 if (-not $modeleLocal) {
+    if (-not $Ref) { $Ref = Lire-TagEpingle $racine (Join-Path $PSScriptRoot 'monter-socle.ps1') }
     $origine = "$Modele (GitHub)"
     if ($Ref) { $origine = "$Modele (GitHub, $Ref)" }
 }
@@ -124,10 +147,16 @@ foreach ($chemin in $liste) {
     $ecarts++
 }
 
+# Une appli sans « Monter le socle » ne reçoit plus aucune version du modèle, et rien d'autre ne le dit.
+$workflows = 'tests', 'codeql', 'release', 'monter-socle' | ForEach-Object { ".github/workflows/$_.yml" }
+$absents = @($workflows | Where-Object { -not (Test-Path -LiteralPath (Join-Path $racine ($_ -replace '/', '\')) -PathType Leaf) })
+foreach ($chemin in $absents) { Write-Host "  ABSENT     $chemin (workflow du socle)" -ForegroundColor Yellow }
+
 Write-Host ""
-if ($ecarts -eq 0) {
-    Write-Host "Le socle est à jour : $($liste.Count) fichier(s) identiques à ceux du modèle." -ForegroundColor Cyan
-    exit 0
+if ($ecarts -eq 0) { Write-Host "Les fichiers du socle sont à jour : $($liste.Count) fichier(s) identiques à ceux du modèle." -ForegroundColor Cyan }
+else { Write-Host "$ecarts écart(s) sur $($liste.Count) fichier(s). Pour rattraper : reprends ces fichiers du modèle tels quels." -ForegroundColor Yellow }
+if ($absents.Count -gt 0) {
+    Write-Host "$($absents.Count) workflow(s) du socle absent(s) : reprends ceux du modèle, marqueurs remplis." -ForegroundColor Yellow
 }
-Write-Host "$ecarts écart(s) sur $($liste.Count) fichier(s). Pour rattraper : reprends ces fichiers du modèle tels quels." -ForegroundColor Yellow
-exit 1
+if ($ecarts + $absents.Count -gt 0) { exit 1 }
+exit 0

@@ -4,7 +4,7 @@
   "identifier": "io.github.zedjek.aria-vault",
   "build": {
     "frontendDist": "../interface/dist",
-    "devUrl": "http://localhost:1420"
+    "devUrl": "http://127.0.0.1:1420"
   },
   "app": {
     "windows": [],
