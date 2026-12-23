@@ -94,6 +94,8 @@ Si Windows ou ton antivirus bloque l'exe, voir « Si ça ne marche pas ».
   https://developer.microsoft.com/microsoft-edge/webview2/consumer/
 - **« Windows a protégé votre ordinateur »** (SmartScreen) : l'exe n'est pas signé, et Windows se méfie d'un exe qu'il
   voit peu. Clique sur « Informations complémentaires », puis sur « Exécuter quand même ».
+- **Le contrôle intelligent des applications bloque l'exe** : sur un PC où il est actif, Windows refuse un exe non
+  signé, sans exception possible pour une seule appli. Tant qu'elle n'est pas signée, l'appli ne peut pas s'y lancer.
 - **L'antivirus met l'exe en quarantaine** : un exe récent et non signé est parfois pris pour suspect. Vérifie d'abord
   qu'il vient de la page des versions de ce dépôt : l'empreinte du zip (`Get-FileHash`) doit être celle du fichier
   `.sha256` publié avec la version, et `gh attestation verify` confirme sa provenance (voir les notes de version).

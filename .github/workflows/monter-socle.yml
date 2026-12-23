@@ -1,10 +1,19 @@
 # Monter le socle : chaque semaine, regarde la dernière version publiée du dépôt modèle. Si elle est plus récente que
-# celle de l'appli, ouvre une seule PR qui monte la crate aria-coeur (tag de la dépendance git, appli/Cargo.toml) et
-# le paquet aria-interface (archive de la release, interface/package.json), avec leurs fichiers de verrouillage
-# (décision 0007). Rien d'autre ne change ; la CI de l'appli teste la PR, tu la relis et tu la fusionnes.
+# celle de l'appli, ouvre une seule PR qui monte la crate aria-coeur (tag de la dépendance git) et le paquet
+# aria-interface (archive de la release, interface/package.json), avec leurs fichiers de verrouillage (décision 0007).
+# La même PR reprend les fichiers du socle commun (tools/socle.txt) tels qu'ils sont au tag de cette version, liste
+# comprise (décision 0021) ; les workflows n'en font jamais partie. Rien d'autre ne change ; la CI de l'appli teste la
+# PR, tu la relis et tu la fusionnes.
+#
+# Une appli peut avoir plusieurs crates qui prennent aria-coeur (appli/ et coeur/, par exemple) : tools/monter-socle.ps1
+# les lit toutes, refuse deux versions différentes, et les monte ensemble.
 #
 # Une PR ouverte par ce workflow ne déclenche pas d'elle-même les workflows de la PR (règle de GitHub pour son jeton) :
 # il lance donc « Tests » et « CodeQL » sur la branche. Si un check manque quand même, ferme puis rouvre la PR.
+#
+# Si GitHub refuse d'ouvrir la PR (réglage « Allow GitHub Actions to create and approve pull requests » coupé), la
+# branche reste poussée, une issue dit pourquoi et comment faire, et le job échoue. Chaque passage suivant réessaie
+# d'ouvrir la PR depuis cette branche, tant qu'elle n'en a aucune ; une PR fermée à la main n'est jamais rouverte.
 #
 # Lancer à la main :
 #
@@ -34,6 +43,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # Pour l'issue qui dit qu'une PR n'a pas pu s'ouvrir.
+      issues: write
       actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,9 +56,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $manifeste = Get-Content -LiteralPath appli/Cargo.toml -Raw -Encoding UTF8
-          $actuelle = [regex]::Match($manifeste, 'aria-coeur\s*=\s*\{[^}]*tag\s*=\s*"v(\d+\.\d+\.\d+)"')
-          if (-not $actuelle.Success) { throw "appli/Cargo.toml ne prend pas aria-coeur par un tag vX.Y.Z du dépôt modèle." }
+          # La version du socle que prennent tous les Cargo.toml du dépôt ; le script s'arrête si elle manque ou diverge.
+          $actuelle = ./tools/monter-socle.ps1 -Action Lire
           # Écrit en deux morceaux : init.ps1 remplace le nom du dépôt modèle par celui de l'appli partout ailleurs.
           $modele = 'ZedjeK/Aria-' + 'Modele'
           $tag = gh api "repos/$modele/releases/latest" --jq .tag_name
@@ -56,18 +66,35 @@ jobs:
           $branche = "deps/socle-v$derniere"
           gh api "repos/$env:GITHUB_REPOSITORY/branches/$branche" --silent 2>$null
           $dejaLa = $LASTEXITCODE -eq 0
-          $plusRecente = [version]$derniere -gt [version]$actuelle.Groups[1].Value
-          Write-Host "Socle de l'appli : v$($actuelle.Groups[1].Value) ; dernier publié : v$derniere."
-          if ($dejaLa) { Write-Host "La branche $branche existe déjà : sa PR attend." }
-          "actuelle=$($actuelle.Groups[1].Value)" >> $env:GITHUB_OUTPUT
+          $plusRecente = [version]$derniere -gt [version]$actuelle
+          # Une branche déjà là sans aucune PR, ouverte ou fermée : la PR a été refusée au passage précédent.
+          $sansPr = $false
+          if ($dejaLa) {
+            $prs = gh api "repos/$env:GITHUB_REPOSITORY/pulls?state=all&head=$($env:GITHUB_REPOSITORY_OWNER):$branche" --jq 'length'
+            if ($LASTEXITCODE -ne 0) { throw "PR de la branche $branche illisibles." }
+            $sansPr = [int]$prs -eq 0
+          }
+          Write-Host "Socle de l'appli : v$actuelle ; dernier publié : v$derniere."
+          if ($dejaLa -and $sansPr) { Write-Host "La branche $branche existe sans PR : nouvel essai d'ouvrir la PR." }
+          elseif ($dejaLa) { Write-Host "La branche $branche existe déjà avec sa PR : rien à faire." }
+          "actuelle=$actuelle" >> $env:GITHUB_OUTPUT
           "derniere=$derniere" >> $env:GITHUB_OUTPUT
           "branche=$branche" >> $env:GITHUB_OUTPUT
           "monter=$($plusRecente -and -not $dejaLa)".ToLowerInvariant() >> $env:GITHUB_OUTPUT
+          "reessayer=$($plusRecente -and $dejaLa -and $sansPr)".ToLowerInvariant() >> $env:GITHUB_OUTPUT
           # Une branche absente fait échouer « gh api » : c'est la réponse attendue, pas une erreur du pas.
           exit 0
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Version de Node
         if: steps.version.outputs.monter == 'true'
+        run: |
+          # Une appli sans .node-version reçoit un .node-version non suivi par git, tiré de la version que sa CI fixe ;
+          # sans l'un ni l'autre, le Node du runner reste. La commande de la PR ne l'ajoute jamais.
+          $source = ./tools/monter-socle.ps1 -Action Node
+          Write-Host "Node.js : version lue dans $source."
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.version.outputs.monter == 'true' && hashFiles('.node-version') != ''
         with:
           node-version-file: .node-version
 
@@ -81,9 +108,9 @@ jobs:
           ACTUELLE: ${{ steps.version.outputs.actuelle }}
           DERNIERE: ${{ steps.version.outputs.derniere }}
         run: |
-          $manifeste = Get-Content -LiteralPath appli/Cargo.toml -Raw -Encoding UTF8
-          $manifeste = $manifeste.Replace("tag = `"v$env:ACTUELLE`"", "tag = `"v$env:DERNIERE`"")
-          [IO.File]::WriteAllText("$PWD/appli/Cargo.toml", $manifeste)
+          # Chaque Cargo.toml qui prend aria-coeur passe à la dernière version, ensemble.
+          $montes = ./tools/monter-socle.ps1 -Action Monter -Vers $env:DERNIERE
+          Write-Host "Manifestes montés à v$env:DERNIERE : $($montes -join ', ')"
           cargo update -p aria-coeur
           if ($LASTEXITCODE -ne 0) { throw "cargo update a échoué." }
           $paquets = Get-Content -LiteralPath interface/package.json -Raw -Encoding UTF8
@@ -96,25 +123,45 @@ jobs:
           if ($code -ne 0) { throw "npm install a échoué." }
           git status --short
 
-      - name: Branche, PR et checks
+      - name: Fichiers du socle commun
         if: steps.version.outputs.monter == 'true'
+        env:
+          DERNIERE: ${{ steps.version.outputs.derniere }}
+        run: |
+          # Les fichiers de tools/socle.txt, tels qu'au tag de la version montée (liste comprise), lus depuis le dépôt
+          # modèle public : posés dans l'index, ils partent dans le même commit que la crate et le paquet.
+          $repris = @(./tools/monter-socle.ps1 -Action Fichiers -Vers $env:DERNIERE)
+          if ($repris.Count -eq 0) { Write-Host 'Fichiers du socle commun : déjà à jour.' }
+          else { Write-Host "Fichiers du socle commun repris de v$($env:DERNIERE) : $($repris -join ', ')" }
+
+      - name: Branche, PR et checks
+        if: steps.version.outputs.monter == 'true' || steps.version.outputs.reessayer == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           ACTUELLE: ${{ steps.version.outputs.actuelle }}
           DERNIERE: ${{ steps.version.outputs.derniere }}
           BRANCHE: ${{ steps.version.outputs.branche }}
+          REESSAYER: ${{ steps.version.outputs.reessayer }}
         run: |
-          gh auth setup-git
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch -c $env:BRANCHE
-          git add appli/Cargo.toml Cargo.lock interface/package.json interface/package-lock.json
-          git commit -m "Monter le socle de v$env:ACTUELLE à v$env:DERNIERE"
-          git push origin $env:BRANCHE
-          if ($LASTEXITCODE -ne 0) { throw "La branche $env:BRANCHE n'a pas pu être poussée." }
+          # Nouvel essai : la branche est déjà poussée, seule la PR manque.
+          if ($env:REESSAYER -ne 'true') {
+            gh auth setup-git
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git switch -c $env:BRANCHE
+            $manifestes = @(git diff --name-only -- '*Cargo.toml')
+            if ($manifestes.Count -eq 0) { throw "Aucun Cargo.toml n'a changé : rien à proposer." }
+            git add -- $manifestes Cargo.lock interface/package.json interface/package-lock.json
+            if ($LASTEXITCODE -ne 0) { throw "git add a échoué." }
+            git commit -m "Monter le socle de v$env:ACTUELLE à v$env:DERNIERE"
+            git push origin $env:BRANCHE
+            if ($LASTEXITCODE -ne 0) { throw "La branche $env:BRANCHE n'a pas pu être poussée." }
+          }
           $majeure = ([version]$env:DERNIERE).Major -gt ([version]$env:ACTUELLE).Major
           $corps = @(
             "Monte le socle partagé de v$env:ACTUELLE à v$env:DERNIERE : crate aria-coeur et paquet aria-interface.",
+            '',
+            "Reprend aussi les fichiers du socle commun (tools/socle.txt) tels qu'au tag v$env:DERNIERE : le diff les montre.",
             '',
             "Notes : https://github.com/ZedjeK/Aria-$('Modele')/releases/tag/v$env:DERNIERE",
             ''
@@ -124,7 +171,43 @@ jobs:
             $corps += ''
           }
           $corps += 'Si un check manque, ferme puis rouvre la PR.'
-          gh pr create --base main --head $env:BRANCHE --title "Monter le socle à v$env:DERNIERE" --body ($corps -join "`n")
-          if ($LASTEXITCODE -ne 0) { throw "La PR n'a pas pu être ouverte." }
+          $refus = gh pr create --base main --head $env:BRANCHE --title "Monter le socle à v$env:DERNIERE" --body ($corps -join "`n") 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            # La branche reste : le passage suivant réessaie d'ouvrir la PR depuis elle. Une seule issue ouverte par
+            # version, pour ne pas en ajouter une à chaque passage.
+            $env:TITRE = "Socle : la PR de montée à v$env:DERNIERE n'a pas pu s'ouvrir"
+            $ouvertes = gh api "repos/$env:GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq '[.[] | select(.title == env.TITRE)] | length'
+            if ($LASTEXITCODE -eq 0 -and [int]$ouvertes -eq 0) {
+              $texte = @(
+                "La branche ``$env:BRANCHE`` monte le socle de v$env:ACTUELLE à v$env:DERNIERE, mais GitHub a refusé d'ouvrir sa PR :",
+                '',
+                '```text',
+                ($refus | Out-String).Trim(),
+                '```',
+                '',
+                'Cause habituelle : GitHub Actions n''a pas le droit de créer des PR dans ce dépôt. Deux façons de faire :',
+                '',
+                '- ouvrir la PR à la main :',
+                '',
+                '  ```powershell',
+                "  gh pr create --repo $env:GITHUB_REPOSITORY --base main --head $env:BRANCHE --title ""Monter le socle à v$env:DERNIERE"" --body ""Monte le socle de v$env:ACTUELLE à v$env:DERNIERE.""",
+                "  gh workflow run tests.yml --repo $env:GITHUB_REPOSITORY --ref $env:BRANCHE",
+                "  gh workflow run codeql.yml --repo $env:GITHUB_REPOSITORY --ref $env:BRANCHE",
+                '  ```',
+                '',
+                '- ou autoriser Actions à ouvrir des PR, puis relancer ce workflow :',
+                '',
+                '  ```powershell',
+                "  gh api -X PUT repos/$env:GITHUB_REPOSITORY/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true",
+                "  gh workflow run ""Monter le socle"" --repo $env:GITHUB_REPOSITORY --ref main",
+                '  ```',
+                '',
+                'Tant que la branche n''a pas de PR, chaque passage du workflow réessaie de l''ouvrir. Une fois la PR ouverte, ferme cette issue.'
+              )
+              gh issue create --title $env:TITRE --body ($texte -join "`n")
+            }
+            Write-Host "::error::La PR de $env:BRANCHE n'a pas pu s'ouvrir : $((($refus | Out-String).Trim()) -replace '\s+', ' ')"
+            exit 1
+          }
           gh workflow run tests.yml --ref $env:BRANCHE
           gh workflow run codeql.yml --ref $env:BRANCHE

@@ -70,6 +70,10 @@ fn main() {
     commandes.extend_from_slice(COMMANDES_APPLI);
     let commandes = tauri_build::AppManifest::new().commands(commandes.leak());
     let attributs = tauri_build::Attributes::new().app_manifest(commandes);
+    // Les bibliothèques de Windows se chargent depuis System32 : un fichier posé à côté de l'exe n'en prend pas la place.
+    if std::env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|e| e == "msvc") {
+        println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+    }
     if let Err(erreur) = tauri_build::try_build(attributs) {
         panic!("préparation de Tauri impossible : {erreur:#}");
     }

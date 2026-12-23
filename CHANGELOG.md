@@ -5,6 +5,15 @@ sont dans `docs/releases/`.
 
 ## Non publié
 
+### Sécurité
+
+- Les bibliothèques de Windows ne se chargent plus que depuis Windows : un fichier posé à côté de l'exe n'en prend pas
+  la place.
+
+### Modifié
+
+- Les champs de saisie ne soulignent plus l'orthographe.
+
 ### Corrigé
 
 - Aria Vault consommait du processeur sans rien faire, même fenêtre réduite ou rangée dans l'icône : les tirets du

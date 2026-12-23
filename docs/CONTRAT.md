@@ -4,7 +4,8 @@ Les règles que toute appli de la famille respecte. Ce fichier fait foi : en cas
 préférence de style, et le code, le README et la fiche projet s'y conforment.
 
 Il est le même dans toutes les applis : il fait partie du socle commun (`tools/socle.txt`). Pour le changer, passe
-par le dépôt modèle. Les décisions d'où viennent ses règles sont dans `docs/decisions/`.
+par le dépôt modèle. Les décisions d'où viennent ses règles sont dans `docs/decisions/`, qui fait aussi partie du
+socle : une décision propre à une appli va dans `docs/decisions-appli/`, que la montée du socle ne touche pas.
 
 ## Principes
 
@@ -13,7 +14,9 @@ par le dépôt modèle. Les décisions d'où viennent ses règles sont dans `doc
    service et sans droits administrateur, et se désinstalle par son propre bouton (décision 0008).
 3. **Rien sans accord, et tout se restaure** : récapitulatif, sauvegarde avant modification, annulation, et un
    bouton « Restaurer » pour chaque sauvegarde. Une restauration ne supprime rien.
-4. **Le README ne promet que ce que le code tient** (section « Limites à connaître »).
+4. **Le README ne promet que ce que le code tient** (section « Limites à connaître »), et il décrit la version publiée :
+   une fonction fusionnée après la dernière version s'écrit dans « Non publié » du CHANGELOG, et dans le README
+   seulement sous la mention « À partir de la version qui suivra la X.Y.Z », retirée quand cette version sort.
 5. **Moindre privilège** : pas de droits administrateur si on peut s'en passer.
 6. **Français et tutoiement** : interface, README, erreurs, commentaires, commits. Le contenu que l'appli traite peut
    être dans n'importe quelle langue ; son interface reste en français.
@@ -46,7 +49,9 @@ Chaque appli est faite de son métier, posé sur le socle partagé du dépôt mo
 - La crate et le paquet ont la même version que le dépôt modèle, `X.Y.Z`. Une fonction retirée est d'abord marquée
   dépréciée dans une version mineure, puis retirée dans la version majeure suivante.
 - Le workflow « Monter le socle » ouvre chaque semaine une seule PR qui monte la crate et le paquet ensemble, à la
-  dernière version publiée du dépôt modèle. La CI de l'appli la teste comme toute PR.
+  dernière version publiée du dépôt modèle. La même PR reprend les fichiers du socle commun (`tools/socle.txt`) tels
+  qu'au tag de cette version ; les workflows n'en font pas partie (décision 0021). La CI de l'appli la teste comme
+  toute PR.
 
 ## Fiche projet
 
@@ -85,6 +90,8 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
   | --- | --- |
   | `reglages.json` | les réglages, avec le numéro de leur format |
   | `journal.json` | les 500 dernières opérations |
+  | `recents.json` | les derniers fichiers et dossiers ouverts, pour une appli à documents qui les garde (module `fichiers`) |
+  | `windows-origine.json` | les réglages de Windows changés par l'appli, tels qu'ils étaient, tant qu'ils ne sont pas rendus (module `reglages-windows`) |
   | `sauvegardes\` | les sauvegardes ; `sauvegardes\versions\` garde la version précédente du programme |
   | `secrets\` | les secrets, chiffrés par DPAPI, un fichier par secret (si l'appli en garde) |
   | `cache\` | le cache de l'interface |
@@ -92,7 +99,8 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
 
 - **Réglages** : `reglages.json` porte le numéro de son format, et chaque changement de format a sa migration. La
   lecture est tolérante, champ par champ : un champ illisible reprend sa valeur par défaut, sans effacer les autres.
-  Avant de réécrire un fichier qui ne se relisait pas tel quel, l'appli le sauvegarde et le note au journal.
+  Avant de réécrire un fichier qui ne se relisait pas tel quel, ou sans numéro de format, l'appli le sauvegarde et le
+  note au journal.
 - **Restauration** : chaque sauvegarde se restaure depuis l'interface. Une restauration commence par sauvegarder
   l'état actuel, puis remet l'ancien ; elle ne supprime rien.
 - **Secrets** (jetons, mots de passe, clés) : jamais en clair dans `reglages.json`, le journal ni les sauvegardes. Au
@@ -111,18 +119,24 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
 - **Diagnostic** : la page « Journal » a un bouton « Exporter le diagnostic » qui copie dans le presse-papiers la
   version, le build, les versions de Windows et de WebView2, les réglages et les 50 dernières lignes du journal. Aucun
   secret, aucun envoi réseau ; le chemin du profil y devient `%USERPROFILE%`. Le formulaire de bug du dépôt demande ce
-  texte.
+  texte. Les lignes du journal y sont recopiées telles qu'écrites : une appli n'écrit dans son journal rien qui dise
+  quelque chose de l'utilisateur (titre, phrase, nom de fichier choisi, favori). Quand elle déclare ses réglages
+  privés (`Appli::diagnostic_sans_reglages_propres`), le diagnostic n'en donne que les noms, le journal aussi, et
+  les lignes plus anciennes qui citent un réglage de l'appli sont masquées dans le diagnostic.
 - **Plantage** : une erreur interne (une panique) est notée au journal, avec son message et l'endroit du code, puis
   une boîte de Windows la dit avant que l'appli s'arrête : jamais une fermeture sans un mot. Un message de panique ne
   contient pas de secret, comme toute ligne du journal. De même, une fenêtre restée vide (une interface qui ne se
   charge pas) se dit : sans « interface montée » au journal 30 s après l'ouverture de la fenêtre, une ligne
-  « plantage » et une boîte de Windows ; les erreurs JavaScript qui suivent vont au journal (cinq par lancement).
+  « plantage » et une boîte de Windows ; les erreurs JavaScript qui suivent vont au journal (cinq par lancement), et
+  avec elles ce que la politique de sécurité de la fenêtre refuse d'afficher.
 
 ### Lancement et présence
 
-- **Instance unique** : relancer l'exe ramène la fenêtre existante.
+- **Instance unique** : relancer l'exe ramène la fenêtre existante ; `Aria-<Nom>.exe --quitter` la ferme comme
+  « Quitter », et s'arrête seul sans fenêtre quand l'appli n'est pas ouverte.
 - **Assistant de premier lancement** : au premier lancement après l'installation, un assistant à étapes présente
-  l'appli et règle l'essentiel. Il se rouvre depuis les Paramètres.
+  l'appli et règle l'essentiel. Il se rouvre depuis les Paramètres. Une appli qui a besoin d'un assistant à elle (installer un
+  moteur, par exemple) le remplace : un seul s'ouvre au premier lancement.
 - **Tâches longues** : une opération qui peut durer montre sa progression, s'annule, et ne fige jamais la fenêtre.
   Son état apparaît dans les pastilles du haut de la page, et dans l'icône de notification si l'appli en a une.
 
@@ -147,15 +161,25 @@ Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne 
   - **Proposition** : lancé hors de son dossier (zip décompressé), l'exe propose de s'installer. S'il est refusé,
     l'appli se ferme. Il n'y a ni lancement sans installation, ni option `--portable`.
   - **Installer** range l'exe, ce qu'il livre à côté de lui (`fichiers.txt`) et les licences dans
-    `%USERPROFILE%\.Aria-<Nom>\programme`, garde la version précédente, puis relance depuis là.
+    `%USERPROFILE%\.Aria-<Nom>\programme`, garde la version précédente, puis relance depuis là. Une version que le socle
+    n'a pas installée (l'ancienne d'une refonte, sans `fichiers.txt`) part entière dans `programme.precedent\`, sans rien
+    supprimer. Une appli élevée en
+    permanence s'installe dans `%ProgramFiles%\Aria-<Nom>` (décision 0017), qui reçoit aussi la version précédente et
+    le téléchargement des mises à jour. Son interface tourne sans droits : installer, mettre à jour et désinstaller
+    passent par une copie élevée de l'exe, avec l'accord de Windows (décision 0018).
   - **Raccourci** : une case « Créer un raccourci sur le Bureau », décochée d'office : Bureau de l'utilisateur
     seulement, jamais le Bureau public, cible stable d'une version à l'autre. Un raccourci déjà présent est proposé en
     mise à jour s'il pointe vers l'appli, et laissé tel quel sinon : il n'est jamais remplacé en silence.
-  - **Droits du dossier** : une appli qui tourne élevée vérifie, avant de copier, que le dossier des données (et
-    `programme\`) n'est modifiable que par le système et les administrateurs, propriétaire compris, et refuse sinon :
-    on ne lance pas un exe élevé depuis un dossier qu'un programme sans droits peut modifier. Une appli lancée avec
-    les droits de l'utilisateur ne fait pas ce contrôle : elle ne pourrait pas créer un tel dossier, et elle n'a pas
-    de droits élevés à protéger.
+  - **Droits du dossier** : une appli qui tourne élevée vérifie, avant de copier et à son lancement, que son dossier
+    d'installation n'est modifiable que par le système, les administrateurs et TrustedInstaller, propriétaire compris,
+    et refuse de travailler élevée sinon : on ne lance pas un exe élevé depuis un dossier qu'un programme sans droits
+    peut modifier. Un dossier du profil ne convient pas, même verrouillé : un programme sans droits élevés peut le
+    renommer depuis son parent et prendre sa place (décision 0017). Le dossier des données reste dans le profil :
+    l'appli le traite comme non fiable. Une appli lancée avec les droits de l'utilisateur ne fait pas ce
+    contrôle : elle n'a pas de droits élevés à protéger.
+  - **Ce qu'une appli élevée refuse en plus** : les réglages de WebView2 posés dans l'environnement
+    (`WEBVIEW2_*`), et les jonctions créées sans les droits administrateur, qui détourneraient ses écritures ou ses
+    effacements hors de son dossier de données (sur un Windows qui sait le refuser ; sinon le journal le dit).
   - **Marque Internet** : les fichiers installés n'héritent pas de la marque « téléchargé depuis Internet » :
     l'utilisateur a lancé l'exe et accepté l'installation.
   - **Fin de l'installation** : la fenêtre se ferme d'elle-même une fois la copie finie, et l'appli se relance depuis
@@ -163,9 +187,11 @@ Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne 
   - **Décompresser d'abord** : le zip se décompresse en entier (clic droit, « Extraire tout ») avant de lancer l'exe.
     Lancé depuis l'aperçu du zip de l'Explorateur, l'exe ne s'installe pas : il demande de décompresser d'abord. Le
     README et les notes de chaque version le disent en toutes lettres (« décompresse d'abord le zip »).
-- **Mises à jour** : lire `releases/latest` du dépôt de l'appli, proposer, ne télécharger que depuis cette release
+- **Mises à jour** : lire `releases/latest` du dépôt de l'appli (au lancement si le réglage le permet, ou par
+  « Vérifier maintenant » dans les Paramètres), proposer, ne télécharger que depuis cette release
   sur `github.com` en HTTPS, vérifier la taille (plafonnée) et le SHA-256, plafonner aussi la taille décompressée,
-  garder l'ancienne version, ne rien installer sans accord. Une version d'essai (`X.Y.Z-essai.N`) se voit proposer la
+  garder l'ancienne version, ne rien installer sans accord. Une recherche qui échoue au lancement se note au journal,
+  sans rien montrer. Une version d'essai (`X.Y.Z-essai.N`) se voit proposer la
   version publiée qu'elle prépare, et jamais une autre version d'essai. Une appli occupée (une partie, un calcul) peut
   refuser de se mettre à jour : le socle lui demande avant le téléchargement, puis juste avant d'installer
   (`Appli::empecher_mise_a_jour`), et le dialogue montre sa raison. Elles remplacent l'exe dans `programme\`. L'empreinte
@@ -173,13 +199,16 @@ Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne 
   releases immuables et l'attestation jointe, et le README le dit dans « Limites à connaître ».
 - **Désinstallation** : un bouton « Désinstaller » dans les Paramètres retire tout ce que l'appli a écrit hors de
   son dossier de données (démarrage automatique, raccourci du Bureau s'il pointe vers elle, association de fichiers
-  qu'elle a posée), puis supprime `programme\` une fois l'appli fermée. Les données restent, et l'appli dit où elles
+  qu'elle a posée, et ce que l'appli a posé d'autre, qu'elle déclare par `Appli::a_la_desinstallation`), puis
+  supprime `programme\` une fois l'appli fermée ; une appli élevée en permanence retire son
+  dossier de `%ProgramFiles%` en entier, sans passer par une copie de l'exe dans le profil. Les données restent, et l'appli dit où elles
   sont. Une case « Supprimer aussi mes données », décochée d'office, dit ce qui part (réglages, journal, sauvegardes,
   secrets) et que cela ne se récupère pas ; cochée, la copie de fin efface tout `%USERPROFILE%\.Aria-<Nom>` une fois
   l'appli fermée, elle comprise. Le dossier commun `%USERPROFILE%\.Aria` n'est jamais touché. Une appli dont le
   dossier de données garde ce qui n'est pas à elle seule (une ancienne version reprise sur place, des modèles lourds)
-  déclare les dossiers que l'effacement garde (`Appli::garder_a_l_effacement`) : le dialogue les nomme quand la case
-  est cochée, et ils restent avec le journal de la désinstallation.
+  déclare les dossiers que l'effacement garde (`Appli::garder_a_l_effacement`, ou `Appli::garder_selon` quand ils
+  dépendent des réglages) : le dialogue les nomme quand la case est cochée, et ils restent avec le journal de la
+  désinstallation. Si elle ne peut pas les distinguer sans risque, elle refuse l'effacement et dit pourquoi.
 
 ### Modules en option
 
@@ -190,16 +219,18 @@ dans `socle/LISEZ-MOI.md` du dépôt modèle.
 
 | Module | Règles |
 | --- | --- |
-| Démarrage avec Windows | désactivé par défaut ; case dans les réglages et dans le menu de l'icône ; lancement avec `--silencieux` ; état relu du système, et compté seulement si l'entrée lance cet exe ; l'exe installé reprend à son lancement une entrée qui lance un autre exe (copie d'avant l'installation, ancienne version), noté au journal |
+| Démarrage avec Windows | désactivé par défaut ; case dans les réglages et dans le menu de l'icône ; lancement avec `--silencieux` ; état relu du système, et compté seulement si l'entrée lance cet exe ; l'exe installé reprend à son lancement une entrée qui lance un autre exe (copie d'avant l'installation, ancienne version), noté au journal ; une appli dont le service doit reprendre à l'ouverture de session (`Appli::demarrage_attendu`) le signale en orange dans son icône tant que la case est décochée |
 | Icône de notification | avec le démarrage avec Windows : Ouvrir, Démarrer avec Windows, Quitter (voir « Icône et menu ») |
 | Moteur local (décision 0009) | moteurs dans le dossier commun, une version par dossier ; l'appli déclare la plage de versions qu'elle accepte ; une mise à jour n'est proposée que dans cette plage ; essai après mise à jour, retour à la version précédente s'il échoue ; un moteur ou un modèle ne s'efface que sur demande, après avoir dit quelles applis s'en servent |
-| Téléchargement vérifié | source épinglée et annoncée dans la fiche, HTTPS, taille et SHA-256 contrôlés avant usage, reprise d'un téléchargement coupé |
+| Téléchargement vérifié | source épinglée et annoncée dans la fiche, HTTPS, taille et SHA-256 contrôlés avant usage, reprise d'un téléchargement coupé ; d'une source à compte, le jeton de l'utilisateur (gardé dans `secrets\`) ne part que vers l'hôte déclaré avec lui, jamais vers l'adresse d'une redirection ailleurs, et n'apparaît ni dans un message ni au journal |
 | Partage de la carte graphique | l'appli qui charge un modèle déclare ce qu'elle occupe dans le dossier commun, et avertit quand une autre appli occupe déjà la mémoire vidéo |
+| Liens | une page web s'ouvre dans le navigateur de l'utilisateur, jamais dans la fenêtre de l'appli ; en HTTPS seulement, vers un hôte déclaré par l'appli (`Appli::liens`) et annoncé dans « Connexions sortantes » de la fiche ; l'adresse venue de l'interface est vérifiée en entier (ni identifiant, ni port, ni caractère suspect) ; le journal note l'hôte, pas l'adresse |
 | Notifications | notifications de Windows, désactivables dans les réglages (`notifications`) ; une notification par événement que l'utilisateur doit voir, jamais pour attirer l'attention, et aucune quand la fenêtre est devant ; sans son ; un clic ramène la fenêtre ; l'inscription auprès de Windows (`HKCU\Software\Classes\AppUserModelId\Aria.<Nom>`) est retirée à la désinstallation |
 | Raccourcis clavier globaux | déclarés par l'appli, modifiables et désactivables dans les Paramètres (`raccourcis` dans `reglages.json`) ; avec Ctrl, Alt ou Win, jamais une touche de frappe seule ; un conflit avec un autre programme ou dans l'appli est signalé, jamais forcé ; rien ne reste dans Windows une fois l'appli fermée |
 | Fichiers et dossiers | fenêtres « Ouvrir », « Enregistrer » et « Choisir un dossier » de Windows, glisser-déposer ; l'appli ne lit ou n'écrit un fichier de l'utilisateur que s'il l'a désigné (fenêtre, dépôt, ouverture depuis l'Explorateur) ; un fichier réécrit est copié avant dans `sauvegardes\` ; une appli qui réécrit souvent le même fichier (un éditeur) peut ne garder que ses copies les plus récentes, et sa fiche dit combien : c'est la seule suppression de copies ; une association de type de fichier seulement avec accord, dans `HKCU\Software\Classes`, jamais à la place d'une autre appli, retirée à la désinstallation |
 | Échanges entre applis | sur la boucle locale seulement, avec un jeton (voir « Service local ») ; port fixe noté dans `docs/PORTS.md`, port libre s'il est pris ; port et jeton annoncés dans `%USERPROFILE%\.Aria\echanges\<Nom>.json`, retirés à la fermeture ; `POST` seulement, aucun `Origin` accepté ; en lecture par défaut ; une action qui modifie passe par l'accord de l'utilisateur dans l'appli, refusée sans réponse en une minute, et notée au journal |
-| Droits administrateur | seulement si la fiche le dit, et pour la seule opération qui l'exige (voir « Réseau et droits ») : une opération déclarée dans le code, nommée dans la fiche, lancée seule par une copie élevée de l'exe après l'accord de Windows (UAC) ; aucune élévation si l'exe a changé depuis le lancement ou si un `.dll` est posé à côté ; chaque essai est noté au journal |
+| Droits administrateur | seulement si la fiche le dit, et pour la seule opération qui l'exige (voir « Réseau et droits ») : une opération déclarée dans le code, nommée dans la fiche, lancée seule par une copie élevée de l'exe après l'accord de Windows (UAC) ; aucune élévation si l'exe a changé depuis le lancement ou si un `.dll` est posé à côté (seule exception : une bibliothèque qu'une appli élevée en permanence déclare par son nom et son empreinte, décision 0020) ; chaque essai est noté au journal. Si la fiche dit « en permanence » : l'appli s'installe dans `%ProgramFiles%\Aria-<Nom>`, son interface tourne sans droits et un processus élevé qui vit avec elle fait les seules opérations d'une liste fermée, déclarées dans le code et nommées dans la fiche ; chacune reste sans danger quel que soit le demandeur ; chaque demande est notée au journal, une simple lecture ne l'est pas (décisions 0017 à 0020) |
+| Réglages de Windows à rendre | pour ce que l'appli change dans Windows et promet de remettre comme avant, nommé dans la fiche ; la valeur d'origine est gardée avant le changement et oubliée seulement une fois Windows relu ; elle est rendue quand l'appli n'en a plus besoin, à la désinstallation, et au lancement qui suit un arrêt brutal ; un réglage que l'utilisateur ou un autre programme a changé depuis n'est pas touché ; une appli élevée garde ces valeurs dans un dossier réservé aux administrateurs |
 
 ### Réseau et droits
 
@@ -283,8 +314,9 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 - **Il dit ce que fait l'appli.** Zone principale seulement, jamais sous le menu latéral ; panneaux opaques ; couleurs
   de la palette ; éléments tirés au hasard à chaque passage. Le fond de chaque appli est décrit dans sa fiche projet.
 - **Motif** : l'appli le donne à la fenêtre du socle (prop `motif` de `Fenetre`, type `MotifFond`) : une fonction qui
-  dessine un élément à un instant donné. Sans lui, des points traversent la zone. Les règles du fond (coupé, en pause,
-  vitesse, nombre d'éléments, tirage au hasard) restent celles du socle, les mêmes pour tous les motifs.
+  dessine un élément à un instant donné. Sans lui, des points traversent la zone. Il peut avoir un décor fixe
+  (`motif.decor`), dessiné sous les éléments. Les règles du fond (coupé, en pause, vitesse, nombre d'éléments, tirage au
+  hasard) restent celles du socle, les mêmes pour tous les motifs.
 - **Réglages obligatoires**, enregistrés dans `reglages.json` : `fond.actif`, `fond.vitesse` (lente, normale,
   rapide), `fond.minimum` et `fond.maximum`. Au premier lancement, de 2 à 5 éléments, ou ce que la fiche dit
   (`Appli::fond_par_defaut`).
@@ -306,12 +338,13 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
   l'appli déclare large (un éditeur et son aperçu côte à côte), qui va jusqu'à 1760 px, ou pleine (une
   conversation sur un grand écran), qui prend toute la largeur de la zone.
   `npm run rendu`, dans `socle/interface`, le vérifie à cinq tailles, de 900 × 600 à 2560 × 1440.
-- **Menu latéral**, à gauche, opaque : la mini-cartouche de l'appli, ARIA et le nom de
+- **Menu latéral**, à gauche, opaque : la mini-cartouche de l'appli (64 px), ARIA et le nom de
   l'appli en orange ; les pages groupées en familles, chaque famille titrée en cyan avec un filet ; l'entrée active
   marquée d'une barre cyan à gauche ; pour une appli en arrière-plan, « Quitter » en rouge sous un filet ; la version
   en bas. Une appli qui garde une liste de travail sous la main (conversations, documents) la met sous ses familles,
   avec son propre défilement : le menu passe alors à 256 px, et le Journal et les Paramètres descendent en bas, sans
-  titre de famille.
+  titre de famille. Une appli qui n'a qu'une page de travail peut la cacher du menu : le Journal et les Paramètres
+  ont alors en haut un bouton qui y ramène (« Retour à l'éditeur »).
 - **Haut de la zone principale** : le chemin de la page (famille / page) à gauche, l'état en direct à droite (une
   pastille par élément suivi : point de couleur, nom, détail) ; dessous, un bandeau teinté d'orange quand une mise à
   jour est disponible.
@@ -387,8 +420,11 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 | `.\build.ps1` | compile (sortie dans `.work\sortie\`) |
 | `.\tools\tester.ps1` | teste |
 | `.\tools\version.ps1` | affiche la version |
+| `.\tools\preparer-version.ps1 -Version X.Y.Z` | prépare la version : numéro, `Cargo.lock`, licences, notes et CHANGELOG ; rien n'est commité |
 | `.\tools\verifier-release.ps1 -Tag vX.Y.Z` | vérifie, avant le tag, les notes, la fiche et les licences (`vX.Y.Z-essai.N` pour une version d'essai) |
 | `.\tools\proteger-depot.ps1` | pose et relit les protections GitHub du dépôt |
+| `.\tools\nettoyer.ps1` | libère la place des compilations (dossiers `target` de Cargo, `.work\sortie`, `.work\release`, `dist`), avec `-Dossier` pour tous les dépôts Aria-* d'un dossier ; montre la place gagnée et demande l'accord |
+| `.\tools\vitrine.ps1` | pose la vitrine GitHub d'après la fiche : description (la promesse), site web (la dernière version), sujets ; signale l'image de partage à poser à la main |
 
 - Les deux premiers **se lancent avant tout commit**.
 - `tools\empaqueter.ps1` écrit `fichiers.txt` dans le zip : la liste exacte de ce que livre la version.
@@ -399,7 +435,8 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 - **Dépendances Rust** : `cargo deny` (`deny.toml`) passe à chaque test : licences d'une liste explicite, aucune
   faille connue, crates.io et le dépôt modèle pour seules origines. La liste des crates de `LICENCES-TIERS.txt` est
   générée par `.\tools\licences-rust.ps1` (cargo-about) ; `verifier-release.ps1` refuse une liste qui ne correspond
-  plus à `Cargo.lock`.
+  plus à `Cargo.lock`. Il refuse de même une version citée qui n'est plus celle de l'interface ou de Rust ;
+  `.\tools\licences-versions.ps1 -Corriger` la corrige, et la préparation d'une version le fait.
 - **Licences des composants embarqués** : tout ce que l'exe embarque (crates, paquets npm, polices, données) est sous
   une licence de la liste de `deny.toml`, ou sous la SIL Open Font License pour les polices. Un moteur lancé à part
   (processus séparé, téléchargé, non lié à l'exe) peut avoir une autre licence : la fiche la nomme et
@@ -419,9 +456,10 @@ voici ce que toute appli y ajoute.
 | Recette | `docs/RECETTE.md`, cochée sur la prerelease avant de la rendre courante |
 | `release.yml` | refait le contrôle des notes, refuse un tag dont le commit n'est pas dans la branche par défaut, construit, joint l'empreinte et l'attestation de provenance, s'arrête au brouillon |
 | Essai à blanc | `gh workflow run Release --ref main` : build, zip et contrôle des notes, sans publication |
-| Zip | contient `fichiers.txt`, la liste exacte que copient l'installation et les mises à jour |
+| Zip | contient `fichiers.txt`, la liste exacte que copient l'installation et les mises à jour ; ce qu'une appli y livre en plus par choix se déclare dans `tools\zip-en-plus.txt`, sinon `publier.ps1` le refuse |
+| Fichiers en plus | ce qu'une appli publie à côté de son zip se déclare dans `tools\release-en-plus.txt` et se pose dans `.work\en-plus\` : chacun part avec son `.sha256` et son attestation ; `publier.ps1` refuse un brouillon dont les fichiers joints ne sont pas ceux de la liste |
 | Tags `v*` | verrouillés par un ruleset ; un tag poussé par erreur suit le retour arrière décrit dans [CONTRIBUTING.md](../CONTRIBUTING.md) |
-| Version d'essai | `X.Y.Z-essai.N`, tag `vX.Y.Z-essai.N` (décision 0014) : mêmes notes (`docs/releases/vX.Y.Z-essai.N.md`) et mêmes contrôles ; `release.yml` la crée en brouillon **et en préversion**, jamais « latest ». Elle se télécharge à la main : aucune version publiée ne la reçoit en mise à jour |
+| Version d'essai | `X.Y.Z-essai.N`, tag `vX.Y.Z-essai.N` (décision 0014) : mêmes notes (`docs/releases/vX.Y.Z-essai.N.md`) et mêmes contrôles ; `release.yml` la crée en brouillon **et en préversion**, jamais « latest ». Elle se télécharge à la main : aucune version publiée ne la reçoit en mise à jour. Ses nouveautés restent dans « Non publié » du CHANGELOG, qui devient `## X.Y.Z` à la version publiée ; ses notes à elle disent ce qu'elle apporte |
 | Publication | annonce la version à tous les utilisateurs (l'appli lit `releases/latest`) : une prerelease d'abord pour tester sans prévenir |
 | Protections du dépôt | posées et relues par `.\tools\proteger-depot.ps1`, qui garde un état d'avant daté |
 

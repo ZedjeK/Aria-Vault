@@ -13,15 +13,20 @@ arrière : une relance de vérification n'écrase pas l'état d'avant un changem
 
     .\tools\proteger-depot.ps1              affiche le plan et demande confirmation
     .\tools\proteger-depot.ps1 -Montrer     essai à blanc : le plan et le ruleset qui serait envoyé, sans rien écrire
+    .\tools\proteger-depot.ps1 -Oui         affiche le plan et l'applique sans question (session sans console)
     .\tools\proteger-depot.ps1 -Depot ZedjeK/Aria-Atlas
+
+Avec -Oui, un changement qui élargit un droit (Actions qui peut ouvrir et approuver des PR) n'est pas appliqué : il
+reste dans le plan et attend un lancement avec la question.
 
 Il a besoin de gh, connecté avec un compte qui administre le dépôt.
 
-Retour arrière des trois derniers réglages, si l'un d'eux gêne :
+Retour arrière des derniers réglages, si l'un d'eux gêne :
 
     gh api -X DELETE repos/ZedjeK/Aria-Atlas/immutable-releases
     gh api -X DELETE repos/ZedjeK/Aria-Atlas/automated-security-fixes
     gh api -X PUT repos/ZedjeK/Aria-Atlas/actions/permissions -F enabled=true -f allowed_actions=all -F sha_pinning_required=false
+    gh api -X PUT repos/ZedjeK/Aria-Atlas/actions/permissions/workflow -F can_approve_pull_request_reviews=false
 
 Les releases déjà publiées pendant que l'immuabilité était active le restent.
 #>
@@ -29,7 +34,10 @@ Les releases déjà publiées pendant que l'immuabilité était active le resten
 param(
     [string]$Depot,
     # Essai à blanc : le plan, et le corps du ruleset qui serait envoyé. Rien n'est demandé ni écrit sur GitHub.
-    [switch]$Montrer
+    [switch]$Montrer,
+    # Applique le plan sans poser la question, pour une session qui n'a pas de console. Le plan s'affiche de même avant
+    # toute écriture, et les mêmes contrôles s'appliquent. Un changement qui élargit un droit reste à la question.
+    [switch]$Oui
 )
 
 Set-StrictMode -Version Latest
@@ -90,6 +98,7 @@ $rulesets = @(Lire "repos/$Depot/rulesets")
 $reglesBranche = @(Lire "repos/$Depot/rules/branches/$([uri]::EscapeDataString($branche))")
 $immuables = Lire "repos/$Depot/immutable-releases"
 $actions = Lire "repos/$Depot/actions/permissions"
+$jetonActions = Lire "repos/$Depot/actions/permissions/workflow"
 $correctifs = Lire "repos/$Depot/automated-security-fixes"
 $labels = @(Lire "repos/$Depot/labels?per_page=100" | Where-Object { $_ -and $_ -isnot [bool] })
 
@@ -97,7 +106,7 @@ New-Item -ItemType Directory -Path (Join-Path $racine '.work') -Force | Out-Null
 $maintenant = Get-Date
 $avant = [ordered]@{
     date = $maintenant.ToString('s'); depot = $depotInfo; rulesets = $rulesets; regles = $reglesBranche
-    releasesImmuables = $immuables; actions = $actions; correctifsDependabot = $correctifs; labels = $labels
+    releasesImmuables = $immuables; actions = $actions; jetonActions = $jetonActions; correctifsDependabot = $correctifs; labels = $labels
 }
 # Un fichier par lancement : relancer le script pour vérifier ne doit pas écraser l'état d'avant un changement.
 $relatifAvant = ".work\protection-avant-$($maintenant.ToString('yyyy-MM-ddTHH-mm-ss')).json"
@@ -125,8 +134,15 @@ if ($codeqlPret) { $avecCodeql = ', alerte CodeQL élevée bloquante' }
 
 $plan = New-Object Collections.Generic.List[object]
 # $corps : ce qui serait envoyé, pour l'essai à blanc (-Montrer). Facultatif.
-function Prevoir([string]$titre, [scriptblock]$action, $corps = $null) {
-    $script:plan.Add([pscustomobject]@{ Titre = $titre; Action = $action; Corps = $corps })
+# $elargit : le changement donne un droit de plus (au lieu d'en retirer) ; -Oui ne l'applique pas.
+function Prevoir([string]$titre, [scriptblock]$action, $corps = $null, [bool]$elargit = $false) {
+    $script:plan.Add([pscustomobject]@{ Titre = $titre; Action = $action; Corps = $corps; Elargit = $elargit })
+}
+
+# Les étapes du plan à appliquer : toutes après la question ; avec -Oui, toutes sauf celles qui élargissent un droit.
+function Selectionner-Plan($etapes, [bool]$sansQuestion) {
+    if (-not $sansQuestion) { return @($etapes) }
+    return @($etapes | Where-Object { -not $_.Elargit })
 }
 
 # 1. Méthode de fusion
@@ -317,6 +333,37 @@ else {
     }
 }
 
+# Le corps à envoyer pour que Actions puisse ouvrir des PR ; rien si c'est déjà le cas ou si le réglage ne se lit pas.
+function Corps-OuverturePr($jeton) {
+    $lisible = $jeton -and $jeton -isnot [bool] -and $jeton.PSObject.Properties['can_approve_pull_request_reviews']
+    if (-not $lisible -or $jeton.can_approve_pull_request_reviews) { return $null }
+    # Les droits par défaut du jeton sont renvoyés tels qu'ils ont été lus : seul le droit d'ouvrir des PR change.
+    $defaut = 'read'
+    if ($jeton.PSObject.Properties['default_workflow_permissions'] -and $jeton.default_workflow_permissions) {
+        $defaut = [string]$jeton.default_workflow_permissions
+    }
+    return @{ default_workflow_permissions = $defaut; can_approve_pull_request_reviews = $true }
+}
+
+# 10. PR ouvertes par Actions : « Monter le socle » ouvre sa PR avec le jeton du workflow. Sans ce droit, il laisse une
+# issue à la place et la montée du socle ne se fait jamais seule. Le script le pose, avec l'accord habituel : le même
+# réglage permet aussi à Actions d'approuver une PR, ce que le plan dit. Seul un dépôt qui a ce workflow est concerné ;
+# le dépôt modèle (celui qui a « squelettes ») ne le lance pas.
+if ($exiges -notcontains 'squelettes' -and (Lire "repos/$Depot/contents/.github/workflows/monter-socle.yml")) {
+    $corpsPr = Corps-OuverturePr $jetonActions
+    if ($corpsPr) {
+        Prevoir "Actions : peut ouvrir des PR, pour que « Monter le socle » ouvre la sienne (le même réglage lui permet aussi d'approuver une PR)" {
+            Ecrire 'PUT' "repos/$Depot/actions/permissions/workflow" $corpsPr
+        } $corpsPr $true
+    }
+    elseif ($jetonActions -and $jetonActions -isnot [bool] -and $jetonActions.PSObject.Properties['can_approve_pull_request_reviews']) {
+        Write-Host "  déjà en place : Actions peut ouvrir des PR (« Monter le socle » ouvre la sienne)"
+    }
+    else {
+        Write-Host "  À FAIRE À LA MAIN : droit d'Actions à ouvrir des PR illisible." -ForegroundColor Yellow
+    }
+}
+
 # ----- Plan, accord, application -----
 
 Write-Host ""
@@ -342,14 +389,35 @@ if ($Montrer) {
     Write-Host "Essai à blanc : rien n'a été modifié." -ForegroundColor Cyan
     exit 0
 }
-$reponse = (Read-Host "Appliquer ? (o/N)").Trim()
-if ($reponse -notmatch '^[oO]') {
-    Write-Host "Rien n'a été modifié."
-    exit 0
+if ($Oui) {
+    $retenues = @(Selectionner-Plan $plan $true)
+    foreach ($etape in @($plan | Where-Object { $retenues -notcontains $_ })) {
+        Write-Host "  PAS AVEC -Oui : « $($etape.Titre) » élargit un droit. Relance sans -Oui pour en décider." -ForegroundColor Yellow
+    }
+    if ($retenues.Count -eq 0) {
+        Write-Host "Rien n'a été modifié."
+        exit 0
+    }
+    Write-Host "-Oui : application sans question."
+}
+else {
+    # Comme publier.ps1 : une console qui ne peut pas poser la question le dit, au lieu de rester bloquée.
+    try { $reponse = "$(Read-Host 'Appliquer ? (o/N)')".Trim() }
+    catch { throw 'La question ne peut pas se poser ici : relance avec -Oui.' }
+    if ($reponse -notmatch '^[oO]') {
+        Write-Host "Rien n'a été modifié."
+        exit 0
+    }
+    $retenues = @(Selectionner-Plan $plan $false)
 }
 
-foreach ($etape in $plan) {
+foreach ($etape in $retenues) {
     Write-Host "  $($etape.Titre)..."
     & $etape.Action
 }
-Write-Host "Terminé. Relance le script pour vérifier : il doit répondre « Rien à changer »." -ForegroundColor Cyan
+if ($retenues.Count -lt $plan.Count) {
+    Write-Host "Terminé, sauf ce qui élargit un droit. Relance le script sans -Oui pour en décider." -ForegroundColor Cyan
+}
+else {
+    Write-Host "Terminé. Relance le script pour vérifier : il doit répondre « Rien à changer »." -ForegroundColor Cyan
+}
