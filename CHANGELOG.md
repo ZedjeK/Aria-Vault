@@ -7,6 +7,11 @@ sont dans `docs/releases/`.
 
 ## 0.9.3
 
+### Ajouté
+
+- Avant de démarrer une autre version de Vaultwarden, l'appli copie ton coffre d'elle-même : dans ton dossier de
+  sauvegardes, ou à côté du coffre s'il n'y en a pas ou s'il ne répond pas. Sans copie, le coffre ne démarre pas.
+
 ### Sécurité
 
 - Vaultwarden 1.38.0 corrige deux failles de gravité moyenne.
@@ -25,6 +30,7 @@ sont dans `docs/releases/`.
 
 - Aria Vault consommait du processeur sans rien faire, même fenêtre réduite ou rangée dans l'icône : les tirets du
   schéma de l'accueil ne bougent plus.
+- La fenêtre pouvait afficher « Coffre : arrêté » alors qu'il venait de démarrer.
 
 ## 0.9.2
 

@@ -376,7 +376,7 @@ async fn sauvegarder(app: &AppHandle, service: &ServiceCoffre, protection: Dpapi
 }
 
 /// Note que la dernière sauvegarde vient d'être faite. Un échec n'annule pas la sauvegarde : on le dit, c'est tout.
-fn noter_la_date(dossier: &Dossier) {
+pub(super) fn noter_la_date(dossier: &Dossier) {
     let mut reglages = Reglages::charger(dossier);
     let mut parametres: Parametres = reglages.de_l_appli();
     parametres.derniere_sauvegarde = OffsetDateTime::now_utc().format(&Rfc3339).ok();

@@ -141,6 +141,9 @@ Au premier lancement, un assistant présente l'appli et règle l'essentiel ; il 
   démarrage : « Appliquer et redémarrer le coffre » les lui fait lire.
 - **Sauvegardes** : le coffre est copié, relu, puis la copie est chiffrée si tu l'as demandé. Le coffre est mis en pause
   quelques secondes pendant la copie. Une restauration ne supprime rien : le coffre en place est mis de côté.
+- **Avant un changement de Vaultwarden** : au premier démarrage d'une autre version, l'appli copie d'abord ton coffre,
+  dans ton dossier de sauvegardes, ou à côté du coffre s'il n'y en a pas ou s'il ne répond pas. Sans copie, le coffre ne
+  démarre pas.
 - **Réglages d'Aria** (page Sauvegardes) : un fichier `.ariavault`, entièrement chiffré par une phrase de passe, pour
   passer ton domaine, tes identifiants DNS, le push et les e-mails d'un PC à l'autre.
 
@@ -149,6 +152,8 @@ Au premier lancement, un assistant présente l'appli et règle l'essentiel ; il 
 Tout est dans `%USERPROFILE%\.Aria-Vault` :
 
 - `data\` : ton coffre (la base de Vaultwarden, ses clés, les pièces jointes) ;
+- `data.avant-…\` : des copies du coffre faites avant une restauration, un import ou un changement de Vaultwarden ;
+  elles restent tant que tu ne les supprimes pas ;
 - `reglages.json` : tes réglages ;
 - `journal.json` : les 500 dernières opérations ;
 - `sauvegardes\` : la version précédente de l'appli, une copie datée avant chaque modification d'un fichier de l'appli,
@@ -193,7 +198,8 @@ jour ». L'appli télécharge alors le zip de la version, vérifie sa taille et 
 dans `sauvegardes\versions\`, met la nouvelle à sa place et se relance.
 
 Pour revenir à la version précédente : quitte l'appli, puis copie les fichiers de `sauvegardes\versions\<version>\` à la
-place de ceux de l'appli.
+place de ceux de l'appli. Si la mise à jour avait changé de Vaultwarden, reprends aussi la copie du coffre faite avant :
+« Restaurer » pour une sauvegarde, « Importer un ancien coffre » pour un dossier `data.avant-vaultwarden-…`.
 
 ## Sécurité
 

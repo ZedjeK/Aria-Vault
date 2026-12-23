@@ -125,6 +125,8 @@ async fn demarrer_au_lancement(app: &AppHandle, service: &ServiceCoffre) {
         return;
     }
     let mut coffre = service.coffre.lock().await;
+    // La première ouverture d'un Vaultwarden neuf copie le coffre, puis transforme sa base : la fenêtre le montre.
+    service.commencer(app, "Démarrage du coffre");
     match coffre.demarrer(&domaine).await {
         Ok(()) => crate::carnet::consigner(service.dossier(), "coffre", "démarré au lancement"),
         Err(erreur @ (ErreurCoffre::AncienneVersion(_) | ErreurCoffre::RepriseAFaire)) => {

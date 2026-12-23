@@ -38,7 +38,8 @@ pub const EXTENSION_CHIFFREE: &str = ".zip.chiffre";
 pub const GARDER: usize = 10;
 
 const MANIFESTE: &str = "aria-vault.json";
-const BASE: &str = "db.sqlite3";
+/// La base du coffre : sans elle, il n'y a rien à sauvegarder.
+pub const BASE: &str = "db.sqlite3";
 
 /// Ce qui est sauvegardé, relativement au dossier `data`.
 const FICHIERS: [&str; 4] = ["db.sqlite3", "db.sqlite3-wal", "db.sqlite3-shm", "config.json"];
@@ -445,6 +446,35 @@ fn verifier_le_zip(chemin: &Path) -> Resultat<()> {
     } else {
         Err(ErreurSauvegarde::SansBase)
     }
+}
+
+/// Copie ce qui se sauvegarde dans un dossier neuf à côté de `donnees`, `data.<motif>-<date>`, qu'on reprend comme un
+/// ancien dossier `data` ([`importer`]). Vaultwarden doit être arrêté. Rien n'est jamais supprimé de ces copies.
+///
+/// # Errors
+/// Pas de coffre, ou copie impossible : aucun dossier incomplet ne reste.
+pub fn mettre_de_cote(donnees: &Path, motif: &str, maintenant: PrimitiveDateTime) -> Resultat<PathBuf> {
+    if !donnees.join(BASE).is_file() {
+        return Err(ErreurSauvegarde::PasDeCoffre);
+    }
+    let elements = a_sauvegarder(donnees)?;
+    let horodatage = formater(
+        maintenant,
+        format_description!("[year]-[month]-[day]_[hour][minute][second]"),
+    );
+    let finale = voisin(donnees, &format!(".{motif}-{horodatage}"));
+    let tmp = voisin(donnees, ".copie-en-cours");
+    fs::remove_dir_all(&tmp)
+        .or_else(ignorer_l_absence)
+        .map_err(|e| es(tmp.display().to_string(), &e))?;
+    for relatif in &elements {
+        if let Err(erreur) = copier(&donnees.join(relatif), &tmp.join(relatif)) {
+            let _ = fs::remove_dir_all(&tmp);
+            return Err(es(relatif.clone(), &erreur));
+        }
+    }
+    fs::rename(&tmp, &finale).map_err(|e| es(finale.display().to_string(), &e))?;
+    Ok(finale)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
