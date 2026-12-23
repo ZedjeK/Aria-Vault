@@ -61,13 +61,16 @@ if ($Vaultwarden) {
 
 $work = Join-Path $racine '.work'
 $sortie = Join-Path $work 'sortie'
-# Une jonction à la place de .work ou de .work\sortie mènerait la suppression qui suit hors du dépôt.
-foreach ($d in $work, $sortie) {
+# Les fichiers joints à la release en plus du zip (tools\release-en-plus.txt) : ce script les pose ici, avant de
+# compiler l'exe s'il doit porter leur taille et leur empreinte. Ils sont publiés tels quels.
+$enPlus = Join-Path $work 'en-plus'
+# Une jonction à la place d'un de ces dossiers mènerait la suppression qui suit hors du dépôt.
+foreach ($d in $work, $sortie, $enPlus) {
     if ((Test-Path -LiteralPath $d) -and ((Get-Item -LiteralPath $d -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         throw "$d est un lien ou une jonction : rien n'est supprimé. Retire-le, puis relance."
     }
 }
-if (Test-Path -LiteralPath $sortie) { Remove-Item -LiteralPath $sortie -Recurse -Force }
+foreach ($d in $sortie, $enPlus) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force } }
 New-Item -ItemType Directory -Path $sortie -Force | Out-Null
 
 # Lance un programme natif et s'arrête s'il échoue. Sous PowerShell 5.1, sa sortie d'erreur redirigée (cargo y écrit
