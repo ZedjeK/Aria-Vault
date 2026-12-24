@@ -24,9 +24,10 @@ Un tag `vX.Y.Z` ne se déplace plus : une remarque qui arrive après lui coûte 
 - [ ] Le README décrit cette version : les mentions « À partir de la version qui suivra la … » qu'elle fait sortir sont
   réécrites au présent.
 - [ ] Pour la première version sur le socle : la mise à jour de l'ancienne version acceptera celle-ci. Son code, lu au
-  tag de la dernière version publiée, dit ce qu'elle attend de la release : le nom du zip, la ligne d'empreinte de
-  l'exe dans les notes, la taille maximale. L'issue de recette note le lien vers ce code et ce qu'il attend. Sinon, les
-  installations de l'ancienne version ne verront jamais la nouvelle, sans un mot.
+  tag de la dernière version publiée, dit ce qu'elle attend de la release : le nom du zip, sa forme (à plat, sans
+  dossier, elle se déclare dans `tools\zip-a-plat.txt`), la ligne d'empreinte de l'exe dans les notes, la taille
+  maximale. L'issue de recette note le lien vers ce code et ce qu'il attend. Sinon, les installations de l'ancienne
+  version ne verront jamais la nouvelle, sans un mot.
 
 ## Téléchargement
 
@@ -50,6 +51,9 @@ Un tag `vX.Y.Z` ne se déplace plus : une remarque qui arrive après lui coûte 
 - [ ] Une tâche longue montre sa progression et s'annule ; la fenêtre ne fige pas. Dans une appli fraîchement créée :
   Accueil, « Lancer une tâche de 10 s », changer de page pendant qu'elle tourne, revenir, « Annuler » ; le Journal
   dit à quel pas elle s'est arrêtée.
+- [ ] Écran « en cours », si l'appli s'en sert : une opération qui dure couvre l'appli au bout d'une seconde ; la
+  fenêtre se réduit et se déplace toujours ; Échap rend l'appli et l'opération va au bout ; un échec reste jusqu'à
+  « Fermer ».
 
 ## Connexions sortantes
 
@@ -97,8 +101,8 @@ La mise à jour depuis la version précédente ne s'essaie pas sur une prereleas
 ## Journal, restauration et désinstallation
 
 - [ ] Un réglage changé laisse au journal une ligne qui dit quel champ a changé, et de quoi à quoi.
-- [ ] « Exporter le diagnostic » (page Journal), collé dans un éditeur : ni secret, ni chemin de ton profil, qui y
-  devient `%USERPROFILE%`.
+- [ ] « Exporter le diagnostic » (page Journal), collé dans un éditeur : ni secret, ni nom d'un document que l'appli
+  vient de réécrire ou de restaurer, ni chemin de ton profil, qui y devient `%USERPROFILE%`.
 - [ ] Une sauvegarde se restaure depuis l'interface, après une sauvegarde de l'état actuel ; avant de restaurer, le
   dialogue montre les réglages qui changeraient.
 - [ ] « Désinstaller » retire le démarrage avec Windows, le raccourci et `programme\` (pour une appli élevée en
@@ -139,6 +143,9 @@ Seulement ceux que l'appli active (fiche projet, « Modules en option »).
 - [ ] **Bibliothèques livrées** (`Appli::dll_livrees`), sur un compte dont l'interface n'a pas les droits :
   l'installation depuis le zip, l'opération qui charge la bibliothèque et la désinstallation passent ; un autre `.dll`
   posé à côté de l'exe du zip fait refuser l'installation.
+- [ ] **Corbeille** : un fichier et un dossier envoyés se retrouvent dans la corbeille de Windows, et « Restaurer » les
+  remet en place ; un fichier d'une clé USB, un fichier plus gros que la corbeille et un fichier ouvert ailleurs restent
+  à leur place, avec la raison.
 - [ ] **Réglages de Windows à rendre** : chacun reprend sa valeur d'avant quand l'appli n'en a plus besoin, à la
   désinstallation, et au lancement qui suit un arrêt par le Gestionnaire des tâches ; changé à la main entre-temps, il
   garde la valeur choisie.

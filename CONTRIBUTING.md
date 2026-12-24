@@ -123,7 +123,9 @@ Avec `-Publier`, il contrôle la release avant d'y toucher, aux étapes 4 et 5 :
 et manifeste de l'exe ; avec `-Secrets`, il lance aussi l'exe dans un profil jetable. Ajoute `-WhatIf` pour les
 contrôles seuls. Sans `-Prerelease`, un brouillon devient courant tout de suite. Une appli qui livre exprès un fichier
 hors de `fichiers.txt` (ou dans un sous-dossier) le déclare dans `tools\zip-en-plus.txt`, un chemin par ligne depuis le
-dossier du zip : le contrôle l'accepte, sans l'extraire.
+dossier du zip : le contrôle l'accepte, sans l'extraire. Une appli dont une ancienne version ne sait lire qu'un zip à
+plat, sans dossier, le déclare dans `tools\zip-a-plat.txt`, en y écrivant pourquoi : `empaqueter.ps1` donne cette forme
+au zip, et le contrôle l'exige.
 
 Essai à blanc, sans tag : `gh workflow run Release --ref main` construit le zip et liste ce qui manque encore.
 
