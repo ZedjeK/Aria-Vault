@@ -22,7 +22,7 @@ use aria_coeur::{Dossier, demarrage, identite};
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{AppHandle, Manager, RunEvent, Wry};
 
-use super::commandes::{ServiceCoffre, arreter_a_la_sortie};
+use super::commandes::{ServiceCoffre, arreter_a_la_sortie, tache_de_demarrage, vaultwarden_change};
 use super::ip::{ServiceIp, boucle as boucle_ip};
 use super::sauvegardes::{boucle_quotidienne, reparer_au_lancement};
 use super::{ErreurCoffre, EtatMoteur};
@@ -125,18 +125,27 @@ async fn demarrer_au_lancement(app: &AppHandle, service: &ServiceCoffre) {
         return;
     }
     let mut coffre = service.coffre.lock().await;
-    // La première ouverture d'un Vaultwarden neuf copie le coffre, puis transforme sa base : la fenêtre le montre.
     service.commencer(app, "Démarrage du coffre");
-    match coffre.demarrer(&domaine).await {
-        Ok(()) => crate::carnet::consigner(service.dossier(), "coffre", "démarré au lancement"),
-        Err(erreur @ (ErreurCoffre::AncienneVersion(_) | ErreurCoffre::RepriseAFaire)) => {
-            crate::carnet::consigner(service.dossier(), "coffre", &format!("pas démarré : {erreur}"));
+    // La première ouverture d'un Vaultwarden neuf copie le coffre, puis transforme sa base : l'écran « en cours » le
+    // montre. Un démarrage ordinaire n'ouvre aucune tâche.
+    let tache = vaultwarden_change(service.dossier()).then(|| tache_de_demarrage(app, true));
+    let issue = match coffre.demarrer(&domaine).await {
+        Ok(()) => {
+            crate::carnet::consigner(service.dossier(), "coffre", "démarré au lancement");
+            Ok("coffre démarré".to_owned())
         }
         Err(erreur) => {
-            crate::carnet::consigner(service.dossier(), "coffre", &format!("pas démarré : {erreur}"))
+            crate::carnet::consigner(service.dossier(), "coffre", &format!("pas démarré : {erreur}"));
+            match erreur {
+                ErreurCoffre::AncienneVersion(_) | ErreurCoffre::RepriseAFaire => Ok(erreur.to_string()),
+                _ => Err(erreur.to_string()),
+            }
         }
-    }
+    };
     service.terminer(app, &coffre);
+    if let Some(tache) = tache {
+        tache.finir(issue);
+    }
 }
 
 #[cfg(test)]

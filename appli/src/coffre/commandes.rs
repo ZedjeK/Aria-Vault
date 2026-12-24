@@ -25,7 +25,7 @@ use tokio::sync::Mutex;
 
 use super::reel::heritage::dossier_de_l_ancienne;
 use super::reel::{CoffreReel, accepter_l_accord_d_abonne, coffre_reel};
-use super::{ErreurCoffre, EtatCoffre, EtatMoteur, presence};
+use super::{ErreurCoffre, EtatCoffre, EtatMoteur, avant_moteur, presence};
 use crate::dns::Fournisseur;
 use crate::parametres::Parametres;
 use crate::releve::systeme_windows::SystemeWindows;
@@ -200,8 +200,11 @@ pub async fn fermer_l_ancienne_version(
     let Some(base) = dossier_de_l_ancienne() else {
         return Err("le dossier de l'ancienne version est introuvable".to_owned());
     };
-    let tache = taches::commencer(&app, "Fermeture de l'ancienne version");
-    tache.avancer(None, "signal de fermeture, puis attente");
+    let tache = tache_du_coffre(
+        &app,
+        "Fermeture de l'ancienne version",
+        "signal de fermeture, puis attente",
+    );
     let resultat = tokio::task::spawn_blocking(move || {
         releve::relever(
             &base,
@@ -256,8 +259,12 @@ pub async fn reprendre_les_donnees(
         }
     }
     let dossier = service.dossier().clone();
-    let tache = taches::commencer(&app, "Reprise des données de la 0.8.x");
-    tache.avancer(None, "copie de sécurité, puis conversion");
+    let tache = tache_du_coffre(
+        &app,
+        "Reprise des données de la 0.8.x",
+        "copie de sécurité, puis conversion",
+    );
+    tache.en_grand();
     let pour_la_reprise = dossier.clone();
     let resultat =
         tokio::task::spawn_blocking(move || reprise::reprendre(&pour_la_reprise, &DpapiAncien, &Dpapi))
@@ -280,6 +287,35 @@ pub async fn reprendre_les_donnees(
     }
 }
 
+/// Commence une tâche du coffre. Aucune ne sait s'arrêter en route : « Annuler » ne se montre pas. Celles que
+/// l'utilisateur attend passent ensuite « en grand », par [`taches::Tache::en_grand`].
+pub(super) fn tache_du_coffre(app: &AppHandle, libelle: &str, detail: &str) -> taches::Tache {
+    let tache = taches::commencer(app, libelle);
+    tache.sans_annulation();
+    tache.avancer(None, detail);
+    tache
+}
+
+/// Le prochain démarrage passe-t-il la base à un autre Vaultwarden ? À lire avant de démarrer : le démarrage le note.
+pub(super) fn vaultwarden_change(dossier: &Dossier) -> bool {
+    crate::vaultwarden::version().is_ok_and(|version| avant_moteur::change_de_moteur(dossier, &version))
+}
+
+/// La tâche d'un démarrage du coffre. En grand seulement quand Vaultwarden change : la copie puis la transformation
+/// de la base s'attendent, un démarrage ordinaire non.
+pub(super) fn tache_de_demarrage(app: &AppHandle, change: bool) -> taches::Tache {
+    let detail = if change {
+        "copie du coffre, puis premier démarrage du nouveau Vaultwarden"
+    } else {
+        "Vaultwarden, puis le relais HTTPS"
+    };
+    let tache = tache_du_coffre(app, "Démarrage du coffre", detail);
+    if change {
+        tache.en_grand();
+    }
+    tache
+}
+
 /// Démarre le coffre : Vaultwarden, puis le relais s'il y a un certificat valable. Une ancienne version à fermer ou
 /// une reprise à faire ne sont pas des erreurs : l'état dit ce qui attend.
 #[tauri::command]
@@ -293,8 +329,7 @@ pub async fn demarrer_le_coffre(
     }
     let mut coffre = service.coffre.lock().await;
     service.commencer(&app, "Démarrage du coffre");
-    let tache = taches::commencer(&app, "Démarrage du coffre");
-    tache.avancer(None, "Vaultwarden, puis le relais HTTPS");
+    let tache = tache_de_demarrage(&app, vaultwarden_change(service.dossier()));
     let resultat = coffre.demarrer(&domaine).await;
     service.terminer(&app, &coffre);
     match resultat {
@@ -346,8 +381,7 @@ pub async fn appliquer_les_reglages(
         return Ok(service.apercu());
     }
     service.commencer(&app, "Application des réglages");
-    let tache = taches::commencer(&app, "Application des réglages");
-    tache.avancer(None, "Vaultwarden redémarre");
+    let tache = tache_du_coffre(&app, "Application des réglages", "Vaultwarden redémarre");
     coffre.arreter().await;
     let resultat = coffre.demarrer(&domaine).await;
     service.terminer(&app, &coffre);
@@ -389,8 +423,12 @@ pub async fn obtenir_le_certificat(
     }
     let mut coffre = service.coffre.lock().await;
     service.commencer(&app, "Obtention du certificat");
-    let tache = taches::commencer(&app, "Obtention du certificat");
-    tache.avancer(None, "preuve DNS, puis certificat de Let's Encrypt");
+    let tache = tache_du_coffre(
+        &app,
+        "Obtention du certificat",
+        "preuve DNS, puis certificat de Let's Encrypt",
+    );
+    tache.en_grand();
     accepter_l_accord_d_abonne(&mut coffre, cgu_acceptees);
     let resultat = coffre.obtenir_le_certificat(&domaine).await;
     // L'accord ne se garde pas d'une demande à l'autre : chaque demande le redit.

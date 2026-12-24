@@ -108,7 +108,8 @@ Pour signaler un problème : dans l'appli, page « Journal », bouton « Exporte
 Windows, réglages, dernières lignes du journal) ne contient aucun secret, les réglages de Vault y sont masqués, et le
 chemin de ton profil Windows y devient `%USERPROFILE%`. Le journal ne note ni ton domaine, ni tes adresses e-mail, ni
 ton serveur d'envoi, ni ton dossier de sauvegardes. Relis quand même le texte avant de le coller dans le formulaire de
-bug du dépôt : les lignes écrites avant cette version peuvent les citer, comme des noms de fichiers que tu as choisis.
+bug du dépôt : à partir de la version qui suivra la 0.9.3, le journal ne nomme pas tes fichiers, mais un message
+d'erreur peut en citer un, et les lignes écrites avant elle peuvent citer ces réglages ou des noms de fichiers choisis.
 L'appli n'envoie rien elle-même.
 
 ## Premiers pas

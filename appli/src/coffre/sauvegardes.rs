@@ -24,7 +24,7 @@ use tauri::{AppHandle, Manager, State};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use super::commandes::ServiceCoffre;
+use super::commandes::{ServiceCoffre, tache_du_coffre};
 use super::reglages::{ErreursDeSaisie, generale};
 use super::services::enregistrer;
 use super::{Attente, EtatMoteur};
@@ -292,8 +292,14 @@ async fn coffre_en_pause<R: Send + 'static>(
     resultat
 }
 
-/// Fait une sauvegarde maintenant, avec ce qui est réglé.
-async fn sauvegarder(app: &AppHandle, service: &ServiceCoffre, protection: Dpapi) -> Result<Info, String> {
+/// Fait une sauvegarde maintenant, avec ce qui est réglé. `attendue` : l'utilisateur l'a demandée et l'attend (écran
+/// « en cours ») ; la sauvegarde quotidienne, elle, reste discrète.
+async fn sauvegarder(
+    app: &AppHandle,
+    service: &ServiceCoffre,
+    protection: Dpapi,
+    attendue: bool,
+) -> Result<Info, String> {
     if let Some(refus) = refus_si_attente(service) {
         return Err(refus);
     }
@@ -319,8 +325,10 @@ async fn sauvegarder(app: &AppHandle, service: &ServiceCoffre, protection: Dpapi
     } else {
         None
     };
-    let tache = taches::commencer(app, "Sauvegarde du coffre");
-    tache.avancer(None, "copie, puis relecture");
+    let tache = tache_du_coffre(app, "Sauvegarde du coffre", "copie, puis relecture");
+    if attendue {
+        tache.en_grand();
+    }
     let (donnees, dest) = (
         dossier_du_coffre(&dossier),
         PathBuf::from(&parametres.dossier_sauvegarde),
@@ -481,7 +489,7 @@ pub async fn sauvegarder_maintenant(
     app: AppHandle,
     service: State<'_, ServiceCoffre>,
 ) -> Result<Info, String> {
-    sauvegarder(&app, &service, Dpapi).await
+    sauvegarder(&app, &service, Dpapi, true).await
 }
 
 /// L'issue d'une demande de restauration : faite, ou la phrase d'une sauvegarde chiffrée est à donner.
@@ -557,8 +565,8 @@ pub async fn restaurer_une_sauvegarde(
         }
     }
     // 2. Le remplacement, coffre arrêté. Il repart ensuite s'il est configuré, même s'il était arrêté.
-    let tache = taches::commencer(&app, "Restauration du coffre");
-    tache.avancer(None, "remplacement du coffre");
+    let tache = tache_du_coffre(&app, "Restauration du coffre", "remplacement du coffre");
+    tache.en_grand();
     let titre = format!("Restauration de {nom}");
     let resultat = coffre_en_pause(&app, &service, "Restauration du coffre", true, move || {
         sauvegarde::restaurer(
@@ -595,14 +603,15 @@ pub async fn importer_un_ancien_coffre(
     }
     let dossier = service.dossier().clone();
     let donnees = dossier_du_coffre(&dossier);
-    let tache = taches::commencer(&app, "Import d'un ancien coffre");
-    tache.avancer(None, "copie de l'essentiel");
-    let titre = format!("Import de {}", source.display());
+    let tache = tache_du_coffre(&app, "Import d'un ancien coffre", "copie de l'essentiel");
+    tache.en_grand();
+    // Sans le dossier choisi : le journal ne nomme aucun fichier de l'utilisateur.
+    let titre = "Importation d'un ancien coffre";
     let resultat = coffre_en_pause(&app, &service, "Import d'un ancien coffre", true, move || {
         sauvegarde::importer(&source, &donnees, sauvegarde::maintenant_locale()).map_err(|e| e.to_string())
     })
     .await;
-    conclure(&dossier, tache, &titre, resultat)
+    conclure(&dossier, tache, titre, resultat)
 }
 
 /// Écrit l'issue d'un remplacement du coffre au journal et dans la tâche ; rend le dossier de l'ancien coffre.
@@ -667,7 +676,7 @@ async fn passage_quotidien(app: &AppHandle) {
     }
     crate::carnet::consigner(&dossier, "sauvegarde", "sauvegarde quotidienne");
     // Une erreur est déjà au journal, avec son message : la sauvegarde quotidienne n'a personne à qui la montrer.
-    let _ = sauvegarder(app, &service, Dpapi).await;
+    let _ = sauvegarder(app, &service, Dpapi, false).await;
 }
 
 #[cfg(test)]

@@ -34,6 +34,8 @@ fichiers.txt qui dit exactement ce qu'il contient, et un exe dont Windows accept
 Une appli qui livre exprès un fichier hors de cette liste, ou dans un sous-dossier, le déclare dans
 tools\zip-en-plus.txt (un chemin par ligne, écrit depuis le dossier du zip, « # » pour un commentaire) : le contrôle
 l'accepte, sans l'extraire, et reste strict pour tout le reste.
+Une appli dont une ancienne version ne sait lire qu'un zip à plat, sans dossier, le déclare dans tools\zip-a-plat.txt,
+en y écrivant pourquoi : son zip doit alors avoir cette forme, et passe les mêmes contrôles.
 Avec -Secrets, l'exe du zip est aussi lancé dans un profil jetable (tools\essai-profil.ps1) : un plantage arrête tout.
 « -Publier -WhatIf » joue tous ces contrôles sans rien publier. Une version d'essai
 (1.4.0-essai.2, décision 0014) part toujours en préversion ; -Prerelease y envoie aussi une version normale, pour
@@ -369,11 +371,23 @@ function Lire-ZipEnPlus([string]$fichier) {
     return $chemins.ToArray()
 }
 
+# Pourquoi le zip de l'appli est à plat, sans dossier : tools\zip-a-plat.txt le déclare, et son texte dit quelle
+# ancienne version l'exige. Vide si le fichier n'existe pas : le zip range alors tout dans un dossier.
+function Lire-ZipAPlat([string]$fichier) {
+    if (-not (Test-Path -LiteralPath $fichier -PathType Leaf)) { return '' }
+    $raison = ([IO.File]::ReadAllText($fichier, [Text.Encoding]::UTF8) -replace '(?m)^[\s#]+' -replace '\s+', ' ').Trim()
+    if (-not $raison) { throw 'tools\zip-a-plat.txt est vide : écris-y pourquoi le zip n''a pas de dossier.' }
+    return $raison
+}
+
 # Le zip d'une appli : un seul dossier, des fichiers à sa racine, et fichiers.txt qui les liste tous (l'installation et
-# les mises à jour copient exactement cette liste). Renvoie le chemin de l'exe extrait sous -dans.
-function Verifier-Zip([string]$zip, [string]$dans, [string[]]$enPlus = @()) {
+# les mises à jour copient exactement cette liste). Avec $aPlat, la raison que rend Lire-ZipAPlat : les mêmes fichiers,
+# sans ce dossier. Renvoie le chemin de l'exe extrait sous -dans.
+function Verifier-Zip([string]$zip, [string]$dans, [string[]]$enPlus = @(), [string]$aPlat = '') {
     Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
     $nomZip = Split-Path -Leaf $zip
+    # Dans le zip, un fichier s'écrit « dossier/fichier », ou « fichier » seul s'il est à plat.
+    $niveaux = if ($aPlat) { 1 } else { 2 }
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
         # Compress-Archive de Windows PowerShell 5.1 écrit des barres obliques inverses.
@@ -381,10 +395,15 @@ function Verifier-Zip([string]$zip, [string]$dans, [string[]]$enPlus = @()) {
         $chemins = @($tous | ForEach-Object { $_.FullName.Replace('\', '/') })
         $racines = @($chemins | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique)
         # Ce que l'appli déclare livrer en plus : écarté des contrôles qui suivent, et jamais extrait.
-        $declares = @($tous | Where-Object { $enPlus -contains (($_.FullName.Replace('\', '/') -split '/', 2) | Select-Object -Last 1) })
+        $declares = @($tous | Where-Object { $enPlus -contains (($_.FullName.Replace('\', '/') -split '/', $niveaux) | Select-Object -Last 1) })
         $entrees = @($tous | Where-Object { $declares -notcontains $_ })
-        $aPlat = @($entrees | Where-Object { ($_.FullName.Replace('\', '/') -split '/').Count -ne 2 }).Count -eq 0
-        Verifier ($racines.Count -eq 1 -and $aPlat -and $racines[0] -notin '.', '..') "$nomZip : un seul dossier, sans sous-dossier"
+        $sansSousDossier = @($entrees | Where-Object { ($_.FullName.Replace('\', '/') -split '/').Count -ne $niveaux }).Count -eq 0
+        if ($aPlat) {
+            Verifier $sansSousDossier "$nomZip : à plat, sans dossier (tools\zip-a-plat.txt : $aPlat)"
+        }
+        else {
+            Verifier ($racines.Count -eq 1 -and $sansSousDossier -and $racines[0] -notin '.', '..') "$nomZip : un seul dossier, sans sous-dossier"
+        }
         if ($declares.Count -gt 0) { Verifier $true "$nomZip : $($declares.Count) fichier(s) livré(s) en plus, déclaré(s) dans tools\zip-en-plus.txt" }
         # Jamais « ForEach-Object Name » : sous -WhatIf, cette forme est sautée et la liste serait vide.
         $presents = @($entrees | ForEach-Object { $_.Name })
@@ -397,7 +416,9 @@ function Verifier-Zip([string]$zip, [string]$dans, [string[]]$enPlus = @()) {
         $enTrop = @($presents | Where-Object { $_ -ne 'fichiers.txt' -and $annonces -notcontains $_ })
         Verifier ($absents.Count -eq 0) ("$nomZip : rien ne manque de fichiers.txt $($absents -join ', ')").TrimEnd()
         Verifier ($enTrop.Count -eq 0) ("$nomZip : rien en plus de fichiers.txt $($enTrop -join ', ')").TrimEnd()
-        $exe = "$($racines[0] -replace '-\d+\.\d+\.\d+(-essai\.\d+)?$').exe"
+        # L'exe porte le nom du dossier, ou celui d'un zip à plat, sans la version.
+        $nomAvecVersion = if ($aPlat) { [IO.Path]::GetFileNameWithoutExtension($nomZip) } else { $racines[0] }
+        $exe = "$($nomAvecVersion -replace '-\d+\.\d+\.\d+(-essai\.\d+)?$').exe"
         Verifier ($presents -contains $exe) "$nomZip contient $exe"
         $null = New-Item -ItemType Directory -Path $dans -Force -WhatIf:$false
         # Le nom seul de chaque entrée : rien ne s'écrit hors de ce dossier.
@@ -586,7 +607,9 @@ function Publier-Release {
         Verifier $true "attestation de provenance de $nom"
         # Seul le zip de l'appli s'inspecte : un autre zip joint en plus a son empreinte et son attestation.
         if ($nom -eq $zipAppli) {
-            $exe = Verifier-Zip (Join-Path $dossier $nom) (Join-Path $dossier 'contenu') @(Lire-ZipEnPlus (Join-Path $PSScriptRoot 'zip-en-plus.txt'))
+            $livresEnPlus = @(Lire-ZipEnPlus (Join-Path $PSScriptRoot 'zip-en-plus.txt'))
+            $aPlat = Lire-ZipAPlat (Join-Path $PSScriptRoot 'zip-a-plat.txt')
+            $exe = Verifier-Zip (Join-Path $dossier $nom) (Join-Path $dossier 'contenu') $livresEnPlus $aPlat
             Essayer-Exe $exe $lancerExe
         }
     }

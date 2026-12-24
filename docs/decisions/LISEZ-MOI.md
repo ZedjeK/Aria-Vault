@@ -39,3 +39,6 @@ Une décision ne se réécrit pas : une nouvelle page la remplace, et l'ancienne
 | [0019](0019-lectures-hors-du-journal.md) | Les lectures du processus élevé ne vont pas au journal |
 | [0020](0020-bibliotheques-livrees.md) | Une appli élevée en permanence peut livrer des bibliothèques déclarées |
 | [0021](0021-fichiers-du-socle-par-la-montee.md) | Les fichiers du socle commun arrivent par la PR de montée |
+| [0022](0022-journal-sans-nom-de-fichier.md) | Le journal ne nomme pas les fichiers de l'utilisateur |
+| [0023](0023-corbeille-vaut-copie.md) | La corbeille de Windows vaut copie, quand elle garde vraiment |
+| [0024](0024-ecran-en-cours.md) | Une opération que l'utilisateur attend peut couvrir toute l'appli |

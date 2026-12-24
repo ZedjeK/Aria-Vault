@@ -102,7 +102,9 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
   Avant de réécrire un fichier qui ne se relisait pas tel quel, ou sans numéro de format, l'appli le sauvegarde et le
   note au journal.
 - **Restauration** : chaque sauvegarde se restaure depuis l'interface. Une restauration commence par sauvegarder
-  l'état actuel, puis remet l'ancien ; elle ne supprime rien.
+  l'état actuel, puis remet l'ancien ; elle ne supprime rien. Une appli dont les fichiers portent un numéro dit au
+  socle comment lire leur titre (`Appli::titre_de_sauvegarde`) : la liste le montre à côté de la copie, et il ne va ni
+  au journal ni dans le diagnostic.
 - **Secrets** (jetons, mots de passe, clés) : jamais en clair dans `reglages.json`, le journal ni les sauvegardes. Au
   minimum, ils sont chiffrés par la protection des données de Windows (DPAPI), liée au compte de l'utilisateur, avec
   une entropie propre à l'appli, et restent dans le dossier de données. Le README dit contre quoi cette protection ne
@@ -119,10 +121,12 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
 - **Diagnostic** : la page « Journal » a un bouton « Exporter le diagnostic » qui copie dans le presse-papiers la
   version, le build, les versions de Windows et de WebView2, les réglages et les 50 dernières lignes du journal. Aucun
   secret, aucun envoi réseau ; le chemin du profil y devient `%USERPROFILE%`. Le formulaire de bug du dépôt demande ce
-  texte. Les lignes du journal y sont recopiées telles qu'écrites : une appli n'écrit dans son journal rien qui dise
-  quelque chose de l'utilisateur (titre, phrase, nom de fichier choisi, favori). Quand elle déclare ses réglages
-  privés (`Appli::diagnostic_sans_reglages_propres`), le diagnostic n'en donne que les noms, le journal aussi, et
-  les lignes plus anciennes qui citent un réglage de l'appli sont masquées dans le diagnostic.
+  texte. Les lignes du journal y sont recopiées telles qu'écrites : ni le socle ni l'appli n'y écrivent rien qui dise
+  quelque chose de l'utilisateur (titre, phrase, nom de fichier choisi, favori). D'un fichier réécrit ou restauré, le
+  socle ne note que la date de la copie, qui le fait retrouver dans les sauvegardes de la page « Journal »
+  (décision 0022). Quand l'appli déclare ses réglages privés (`Appli::diagnostic_sans_reglages_propres`), le diagnostic
+  n'en donne que les noms, le journal aussi. Les lignes plus anciennes qui citent un de ces réglages, ou le chemin d'un
+  fichier réécrit ou restauré, sont masquées dans le diagnostic.
 - **Plantage** : une erreur interne (une panique) est notée au journal, avec son message et l'endroit du code, puis
   une boîte de Windows la dit avant que l'appli s'arrête : jamais une fermeture sans un mot. Un message de panique ne
   contient pas de secret, comme toute ligne du journal. De même, une fenêtre restée vide (une interface qui ne se
@@ -138,7 +142,8 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
   l'appli et règle l'essentiel. Il se rouvre depuis les Paramètres. Une appli qui a besoin d'un assistant à elle (installer un
   moteur, par exemple) le remplace : un seul s'ouvre au premier lancement.
 - **Tâches longues** : une opération qui peut durer montre sa progression, s'annule, et ne fige jamais la fenêtre.
-  Son état apparaît dans les pastilles du haut de la page, et dans l'icône de notification si l'appli en a une.
+  Celle qui ne sait pas s'arrêter en route ne propose pas « Annuler ». Son état apparaît dans les pastilles du haut de
+  la page, et dans l'icône de notification si l'appli en a une.
 
 ### Sobriété
 
@@ -228,6 +233,7 @@ dans `socle/LISEZ-MOI.md` du dépôt modèle.
 | Notifications | notifications de Windows, désactivables dans les réglages (`notifications`) ; une notification par événement que l'utilisateur doit voir, jamais pour attirer l'attention, et aucune quand la fenêtre est devant ; sans son ; un clic ramène la fenêtre ; l'inscription auprès de Windows (`HKCU\Software\Classes\AppUserModelId\Aria.<Nom>`) est retirée à la désinstallation |
 | Raccourcis clavier globaux | déclarés par l'appli, modifiables et désactivables dans les Paramètres (`raccourcis` dans `reglages.json`) ; avec Ctrl, Alt ou Win, jamais une touche de frappe seule ; un conflit avec un autre programme ou dans l'appli est signalé, jamais forcé ; rien ne reste dans Windows une fois l'appli fermée |
 | Fichiers et dossiers | fenêtres « Ouvrir », « Enregistrer » et « Choisir un dossier » de Windows, glisser-déposer ; l'appli ne lit ou n'écrit un fichier de l'utilisateur que s'il l'a désigné (fenêtre, dépôt, ouverture depuis l'Explorateur) ; un fichier réécrit est copié avant dans `sauvegardes\` ; une appli qui réécrit souvent le même fichier (un éditeur) peut ne garder que ses copies les plus récentes, et sa fiche dit combien : c'est la seule suppression de copies ; une association de type de fichier seulement avec accord, dans `HKCU\Software\Classes`, jamais à la place d'une autre appli, retirée à la désinstallation |
+| Corbeille (décision 0023) | l'appli montre ce qui va partir et attend l'accord de l'utilisateur, puis dit ce qui est resté et pourquoi ; ce que la corbeille de Windows ne garderait pas (coupée, pleine, élément trop gros, clé USB, dossier réseau, fichier resté en ligne) est refusé et reste à sa place ; l'appli dit que la place n'est rendue qu'une fois la corbeille vidée, ce que l'utilisateur fait dans Windows ; le journal note des nombres, jamais un nom |
 | Échanges entre applis | sur la boucle locale seulement, avec un jeton (voir « Service local ») ; port fixe noté dans `docs/PORTS.md`, port libre s'il est pris ; port et jeton annoncés dans `%USERPROFILE%\.Aria\echanges\<Nom>.json`, retirés à la fermeture ; `POST` seulement, aucun `Origin` accepté ; en lecture par défaut ; une action qui modifie passe par l'accord de l'utilisateur dans l'appli, refusée sans réponse en une minute, et notée au journal |
 | Droits administrateur | seulement si la fiche le dit, et pour la seule opération qui l'exige (voir « Réseau et droits ») : une opération déclarée dans le code, nommée dans la fiche, lancée seule par une copie élevée de l'exe après l'accord de Windows (UAC) ; aucune élévation si l'exe a changé depuis le lancement ou si un `.dll` est posé à côté (seule exception : une bibliothèque qu'une appli élevée en permanence déclare par son nom et son empreinte, décision 0020) ; chaque essai est noté au journal. Si la fiche dit « en permanence » : l'appli s'installe dans `%ProgramFiles%\Aria-<Nom>`, son interface tourne sans droits et un processus élevé qui vit avec elle fait les seules opérations d'une liste fermée, déclarées dans le code et nommées dans la fiche ; chacune reste sans danger quel que soit le demandeur ; chaque demande est notée au journal, une simple lecture ne l'est pas (décisions 0017 à 0020) |
 | Réglages de Windows à rendre | pour ce que l'appli change dans Windows et promet de remettre comme avant, nommé dans la fiche ; la valeur d'origine est gardée avant le changement et oubliée seulement une fois Windows relu ; elle est rendue quand l'appli n'en a plus besoin, à la désinstallation, et au lancement qui suit un arrêt brutal ; un réglage que l'utilisateur ou un autre programme a changé depuis n'est pas touché ; une appli élevée garde ces valeurs dans un dossier réservé aux administrateurs |
@@ -382,14 +388,20 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 - **Fenêtre de dialogue** (installation, mise à jour, assistant) : fond de l'appli, titre en cyan en haut, encadré
   « À savoir » s'il y a un commentaire, puis les panneaux. La fenêtre elle-même n'est jamais accentuée : le liseré
   accentué va au panneau sur lequel agit le bouton orange. En bas, la ligne d'état, puis les boutons alignés à
-  droite, l'orange en dernier ; « Plus tard » ou « Annuler » en contour discret dans cette rangée. La fenêtre posée
-  sur la page a un cadre à coins coupés au liseré fin.
+  droite, l'orange en dernier ; « Plus tard » ou « Annuler » en contour discret dans cette rangée. Un contenu plus haut
+  que la fenêtre défile entre le titre et cette rangée, qui restent en vue. La fenêtre posée sur la page a un cadre à
+  coins coupés au liseré fin.
 - **Assistant à étapes** : les étapes en encoches, comme les sous-onglets mais non cliquables, avec une coche sur
   celles qui sont faites. L'encadré « À savoir » donne le commentaire de l'étape. Chaque étape a un panneau accentué.
   Le bouton orange va à l'action à faire maintenant (« Installer » tant qu'un élément obligatoire manque), puis
   revient sur « Suivant » ; jamais deux à la fois.
 - **Tâche en cours** : une barre de progression dans le panneau de la tâche, avec le bouton « Annuler » en contour
-  discret ; la pastille de la tâche reste cyan tant qu'elle tourne.
+  discret si l'opération sait s'arrêter ; la pastille de la tâche reste cyan tant qu'elle tourne.
+- **Écran « en cours »** : en option, à chaque lancement, pour une opération que l'utilisateur attend (décision 0024).
+  Au bout d'une seconde, l'appli s'assombrit derrière une carte qui dit ce qui se fait, où ça en est et si le PC est
+  modifié ; la barre de titre reste active. « Continuer en arrière-plan », ou Échap, rend l'appli sans rien arrêter.
+  Un échec reste avec sa raison jusqu'à « Fermer ». Jamais pour un travail qui tourne pendant que l'utilisateur fait
+  autre chose.
 - **Mesure pas encore faite** : jauge vide et « à tester », jamais un chiffre supposé.
 
 ### Icône et menu
@@ -456,7 +468,7 @@ voici ce que toute appli y ajoute.
 | Recette | `docs/RECETTE.md`, cochée sur la prerelease avant de la rendre courante |
 | `release.yml` | refait le contrôle des notes, refuse un tag dont le commit n'est pas dans la branche par défaut, construit, joint l'empreinte et l'attestation de provenance, s'arrête au brouillon |
 | Essai à blanc | `gh workflow run Release --ref main` : build, zip et contrôle des notes, sans publication |
-| Zip | contient `fichiers.txt`, la liste exacte que copient l'installation et les mises à jour ; ce qu'une appli y livre en plus par choix se déclare dans `tools\zip-en-plus.txt`, sinon `publier.ps1` le refuse |
+| Zip | un seul dossier, avec `fichiers.txt`, la liste exacte que copient l'installation et les mises à jour ; `publier.ps1` refuse tout écart, sauf ceux que l'appli déclare : un fichier livré en plus par choix, dans `tools\zip-en-plus.txt` ; un zip à plat, sans dossier, dans `tools\zip-a-plat.txt`, qui dit quelle ancienne version ne sait lire que cette forme |
 | Fichiers en plus | ce qu'une appli publie à côté de son zip se déclare dans `tools\release-en-plus.txt` et se pose dans `.work\en-plus\` : chacun part avec son `.sha256` et son attestation ; `publier.ps1` refuse un brouillon dont les fichiers joints ne sont pas ceux de la liste |
 | Tags `v*` | verrouillés par un ruleset ; un tag poussé par erreur suit le retour arrière décrit dans [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Version d'essai | `X.Y.Z-essai.N`, tag `vX.Y.Z-essai.N` (décision 0014) : mêmes notes (`docs/releases/vX.Y.Z-essai.N.md`) et mêmes contrôles ; `release.yml` la crée en brouillon **et en préversion**, jamais « latest ». Elle se télécharge à la main : aucune version publiée ne la reçoit en mise à jour. Ses nouveautés restent dans « Non publié » du CHANGELOG, qui devient `## X.Y.Z` à la version publiée ; ses notes à elle disent ce qu'elle apporte |
@@ -478,7 +490,8 @@ voici ce que toute appli y ajoute.
 - Remplacer un raccourci ou une association qui ne pointe pas vers l'appli.
 - Lancer un exe élevé depuis un dossier qu'un programme sans droits peut modifier, ou un moteur depuis le dossier
   commun dans une appli élevée.
-- Suppression d'un fichier de l'utilisateur sans copie préalable.
+- Suppression d'un fichier de l'utilisateur sans copie préalable. La corbeille de Windows en tient lieu par le module
+  `corbeille` du socle, et par lui seul : il refuse ce qu'elle effacerait pour de bon (décision 0023).
 
 ### Dépôt
 

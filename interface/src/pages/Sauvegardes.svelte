@@ -86,6 +86,7 @@
       ['Sauvegarde du coffre', 'Restauration du coffre', "Import d'un ancien coffre"].includes(t.libelle),
     ),
   );
+  const restaurationLancee = $derived(operations.some((t) => t.libelle === 'Restauration du coffre' && t.etape === 'en-cours'));
   const raison = $derived(raisonDeLaSauvegarde(vue, etat));
   const peutSauvegarder = $derived(raison === null && !enCours);
   const occupe = $derived(enCours || (etat?.operation ?? null) !== null);
@@ -215,7 +216,14 @@
     const cible = aRestaurer;
     if (cible === null) return;
     await faire(async () => {
-      const issue = await restaurerUneSauvegarde(cible.nom, phraseDeRestauration);
+      let issue;
+      try {
+        issue = await restaurerUneSauvegarde(cible.nom, phraseDeRestauration);
+      } catch (erreur) {
+        // L'écran « en cours » garde la raison d'un échec : le dialogue ne revient pas devant lui.
+        fermerLaRestauration();
+        throw erreur;
+      }
       if (issue.quoi === 'phraseDemandee') {
         // Rien n'a été modifié : le dialogue reste ouvert, avec la phrase à donner.
         messageDePhrase = issue.message ?? 'Cette sauvegarde est chiffrée : donne sa phrase de passe.';
@@ -440,7 +448,8 @@
   </div>
 </Panneau>
 
-{#if aRestaurer}
+<!-- Le dialogue s'efface dès que la restauration commence : ouvert, il couvrirait l'écran « en cours ». -->
+{#if aRestaurer && !restaurationLancee}
   <Dialogue titre="Restaurer cette sauvegarde ?" fermer={fermerLaRestauration}>
     <ASavoir>
       Le coffre actuel est renommé <span class="code">data.avant-restauration-&lt;date&gt;</span> : rien n’est supprimé. Le

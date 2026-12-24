@@ -35,6 +35,9 @@ docs/decisions/0018-interface-sans-droits.md
 docs/decisions/0019-lectures-hors-du-journal.md
 docs/decisions/0020-bibliotheques-livrees.md
 docs/decisions/0021-fichiers-du-socle-par-la-montee.md
+docs/decisions/0022-journal-sans-nom-de-fichier.md
+docs/decisions/0023-corbeille-vaut-copie.md
+docs/decisions/0024-ecran-en-cours.md
 docs/logo.svg
 docs/decisions/LISEZ-MOI.md
 docs/releases/LISEZ-MOI.md
