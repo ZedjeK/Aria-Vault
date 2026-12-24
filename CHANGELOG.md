@@ -5,6 +5,17 @@ sont dans `docs/releases/`.
 
 ## Non publié
 
+### Ajouté
+
+- Pendant une opération que tu attends (certificat, sauvegarde demandée, restauration, import, reprise de la 0.8.x,
+  premier démarrage d'un nouveau Vaultwarden), l'appli montre un écran « en cours ». « Continuer en arrière-plan »
+  rend la main sans rien arrêter, et un échec y reste avec sa raison.
+
+### Corrigé
+
+- Les opérations du coffre ne proposent plus « Annuler » : aucune ne pouvait s'arrêter en route.
+- Le journal ne note plus le dossier d'un ancien coffre que tu importes.
+
 ## 0.9.3
 
 ### Ajouté

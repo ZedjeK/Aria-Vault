@@ -249,3 +249,20 @@ fn sans_copie_possible_vaultwarden_n_est_pas_lance() {
     assert!(!donnees.join(MARQUE).exists(), "la copie reste à faire");
     assert!(copies_a_cote(&dossier).is_empty());
 }
+
+#[test]
+fn le_demarrage_est_long_tant_que_la_base_n_est_pas_passee_a_cette_version() {
+    let (_temp, dossier) = profil("base");
+    assert!(change_de_moteur(&dossier, "1.38.0"), "jamais confié");
+    lancer(&dossier, "1.38.0").0.unwrap();
+    assert!(!change_de_moteur(&dossier, "1.38.0"), "démarrage ordinaire");
+    assert!(change_de_moteur(&dossier, "1.39.0"), "version suivante");
+}
+
+#[test]
+fn un_coffre_neuf_n_a_pas_de_base_a_transformer() {
+    let temp = tempfile::tempdir().unwrap();
+    let dossier = Dossier::a(temp.path().join("profil"));
+    dossier.preparer().unwrap();
+    assert!(!change_de_moteur(&dossier, "1.38.0"));
+}

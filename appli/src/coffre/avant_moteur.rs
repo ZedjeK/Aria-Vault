@@ -36,8 +36,7 @@ pub fn proteger_puis_lancer<T>(
 ) -> Result<T, String> {
     let donnees = dossier_du_coffre(dossier);
     let marque = donnees.join(MARQUE);
-    let deja_confie = fs::read_to_string(&marque).is_ok_and(|texte| texte.trim() == version);
-    if !deja_confie {
+    if !deja_confie(&donnees, version) {
         if donnees.join(sauvegarde::BASE).is_file() {
             copier(dossier, protection, &donnees, version, consigner)?;
         }
@@ -51,6 +50,18 @@ pub fn proteger_puis_lancer<T>(
         }
     }
     lancer()
+}
+
+/// Le prochain lancement de Vaultwarden trouvera-t-il une base qu'il n'a pas encore reçue dans cette `version` ? C'est
+/// le démarrage long, celui que l'utilisateur attend : une copie, puis la transformation de la base.
+pub fn change_de_moteur(dossier: &Dossier, version: &str) -> bool {
+    let donnees = dossier_du_coffre(dossier);
+    !deja_confie(&donnees, version) && donnees.join(sauvegarde::BASE).is_file()
+}
+
+/// La marque du coffre nomme-t-elle cette `version` ?
+fn deja_confie(donnees: &Path, version: &str) -> bool {
+    fs::read_to_string(donnees.join(MARQUE)).is_ok_and(|texte| texte.trim() == version)
 }
 
 fn copier(
