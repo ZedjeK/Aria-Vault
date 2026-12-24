@@ -20,6 +20,7 @@ Commun à toutes les stacks. La version vient de tools\version.ps1.
 Le zip est à plat, et c'est voulu (écart au modèle d'Aria-Modele, qui range tout dans un dossier racine) : l'installeur
 de la 0.8.x d'Aria Vault, en Go, ignore toute entrée du zip qui contient un chemin et n'y trouverait pas l'exe.
 L'installeur du socle, lui, lit les deux formes (un seul dossier racine, ou la racine du zip).
+L'écart est déclaré dans tools\zip-a-plat.txt, sans quoi publier.ps1 refuse le zip.
 #>
 [CmdletBinding()]
 param()

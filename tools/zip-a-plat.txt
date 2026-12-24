@@ -1,0 +1,2 @@
+# Le zip d'Aria Vault est à plat, sans dossier : l'installeur de la 0.8.x (en Go), qui le télécharge pour se mettre à
+# jour, ignore toute entrée du zip qui contient un chemin, et n'y trouverait pas l'exe.
