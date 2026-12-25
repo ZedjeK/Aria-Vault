@@ -2,8 +2,12 @@
 # celle de l'appli, ouvre une seule PR qui monte la crate aria-coeur (tag de la dépendance git) et le paquet
 # aria-interface (archive de la release, interface/package.json), avec leurs fichiers de verrouillage (décision 0007).
 # La même PR reprend les fichiers du socle commun (tools/socle.txt) tels qu'ils sont au tag de cette version, liste
-# comprise (décision 0021) ; les workflows n'en font jamais partie. Rien d'autre ne change ; la CI de l'appli teste la
-# PR, tu la relis et tu la fusionnes.
+# comprise (décision 0021) ; les workflows n'en font jamais partie. La liste des crates de LICENCES-TIERS.txt suit le
+# nouveau Cargo.lock, si l'appli a tools/licences-rust.ps1. Rien d'autre ne change ; la CI de l'appli teste la PR, tu la
+# relis et tu la fusionnes.
+#
+# Deux jobs : « preparer » lance cargo, npm et les scripts du dépôt, sans aucun droit d'écriture, et rend le changement
+# sous forme de patch ; « proposer » a les droits d'écriture, et ne fait qu'appliquer ce patch, pousser et ouvrir la PR.
 #
 # Une appli peut avoir plusieurs crates qui prennent aria-coeur (appli/ et coeur/, par exemple) : tools/monter-socle.ps1
 # les lit toutes, refuse deux versions différentes, et les monte ensemble.
@@ -37,15 +41,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  monter:
+  preparer:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write
-      pull-requests: write
-      # Pour l'issue qui dit qu'une PR n'a pas pu s'ouvrir.
-      issues: write
-      actions: write
+      contents: read
+      # Pour savoir si la branche de cette version a déjà une PR.
+      pull-requests: read
+    outputs:
+      actuelle: ${{ steps.version.outputs.actuelle }}
+      derniere: ${{ steps.version.outputs.derniere }}
+      branche: ${{ steps.version.outputs.branche }}
+      monter: ${{ steps.version.outputs.monter }}
+      reessayer: ${{ steps.version.outputs.reessayer }}
+      licences: ${{ steps.changement.outputs.licences }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,14 +143,78 @@ jobs:
           if ($repris.Count -eq 0) { Write-Host 'Fichiers du socle commun : déjà à jour.' }
           else { Write-Host "Fichiers du socle commun repris de v$($env:DERNIERE) : $($repris -join ', ')" }
 
+      # cargo-about, à la version exacte que demande tools/licences-rust.ps1, binaire vérifié par l'action. Un échec
+      # d'ici n'arrête pas la montée : la PR s'ouvre et dit que la liste reste à régénérer.
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        if: steps.version.outputs.monter == 'true' && hashFiles('tools/licences-rust.ps1') != ''
+        continue-on-error: true
+        with:
+          tool: cargo-about@0.9.3
+
+      - name: Licences des crates
+        id: licences
+        if: steps.version.outputs.monter == 'true' && hashFiles('tools/licences-rust.ps1') != ''
+        continue-on-error: true
+        run: ./tools/licences-rust.ps1
+
+      - name: Changement à proposer
+        id: changement
+        if: steps.version.outputs.monter == 'true'
+        env:
+          LICENCES: ${{ steps.licences.outcome }}
+        run: |
+          # Les fichiers du socle commun sont déjà dans l'index.
+          $manifestes = @(git diff --name-only -- '*Cargo.toml')
+          if ($manifestes.Count -eq 0) { throw "Aucun Cargo.toml n'a changé : rien à proposer." }
+          $fichiers = $manifestes + @('Cargo.lock', 'interface/package.json', 'interface/package-lock.json')
+          if ($env:LICENCES -eq 'success') { $fichiers += 'LICENCES-TIERS.txt' }
+          git add -- $fichiers
+          if ($LASTEXITCODE -ne 0) { throw "git add a échoué." }
+          git diff --cached --stat
+          # Écrit par git lui-même : une redirection de PowerShell changerait l'encodage et les fins de ligne.
+          git diff --cached --binary --output="$env:RUNNER_TEMP/montee.patch"
+          if ($LASTEXITCODE -ne 0) { throw "Le patch de la montée ne s'est pas écrit." }
+          "licences=$env:LICENCES" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.version.outputs.monter == 'true'
+        with:
+          name: montee
+          path: ${{ runner.temp }}/montee.patch
+          if-no-files-found: error
+          retention-days: 3
+
+  proposer:
+    needs: preparer
+    if: needs.preparer.outputs.monter == 'true' || needs.preparer.outputs.reessayer == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      # Pour l'issue qui dit qu'une PR n'a pas pu s'ouvrir.
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.preparer.outputs.monter == 'true'
+        with:
+          name: montee
+          path: ${{ runner.temp }}
+
+      # Ce job a les droits d'écriture : aucun script du dépôt, ni cargo, ni npm n'y tourne.
       - name: Branche, PR et checks
-        if: steps.version.outputs.monter == 'true' || steps.version.outputs.reessayer == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          ACTUELLE: ${{ steps.version.outputs.actuelle }}
-          DERNIERE: ${{ steps.version.outputs.derniere }}
-          BRANCHE: ${{ steps.version.outputs.branche }}
-          REESSAYER: ${{ steps.version.outputs.reessayer }}
+          ACTUELLE: ${{ needs.preparer.outputs.actuelle }}
+          DERNIERE: ${{ needs.preparer.outputs.derniere }}
+          BRANCHE: ${{ needs.preparer.outputs.branche }}
+          REESSAYER: ${{ needs.preparer.outputs.reessayer }}
+          LICENCES: ${{ needs.preparer.outputs.licences }}
         run: |
           # Nouvel essai : la branche est déjà poussée, seule la PR manque.
           if ($env:REESSAYER -ne 'true') {
@@ -149,10 +222,8 @@ jobs:
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git switch -c $env:BRANCHE
-            $manifestes = @(git diff --name-only -- '*Cargo.toml')
-            if ($manifestes.Count -eq 0) { throw "Aucun Cargo.toml n'a changé : rien à proposer." }
-            git add -- $manifestes Cargo.lock interface/package.json interface/package-lock.json
-            if ($LASTEXITCODE -ne 0) { throw "git add a échoué." }
+            git apply --cached "$env:RUNNER_TEMP/montee.patch"
+            if ($LASTEXITCODE -ne 0) { throw "Le patch de la montée ne s'applique pas." }
             git commit -m "Monter le socle de v$env:ACTUELLE à v$env:DERNIERE"
             git push origin $env:BRANCHE
             if ($LASTEXITCODE -ne 0) { throw "La branche $env:BRANCHE n'a pas pu être poussée." }
@@ -170,6 +241,13 @@ jobs:
             $corps += 'Version majeure : des fonctions dépréciées ont pu être retirées. Lis les notes avant de fusionner.'
             $corps += ''
           }
+          if ($env:LICENCES -eq 'success') {
+            $corps += 'La liste des crates de `LICENCES-TIERS.txt` suit le nouveau `Cargo.lock`.'
+          }
+          elseif ($env:REESSAYER -ne 'true') {
+            $corps += '**À faire sur cette branche** : régénérer `LICENCES-TIERS.txt`, par `.\tools\licences-rust.ps1` ou par la commande de licences de l''appli. Elle n''a pas pu l''être ici.'
+          }
+          $corps += ''
           $corps += 'Si un check manque, ferme puis rouvre la PR.'
           $refus = gh pr create --base main --head $env:BRANCHE --title "Monter le socle à v$env:DERNIERE" --body ($corps -join "`n") 2>&1
           if ($LASTEXITCODE -ne 0) {
@@ -209,5 +287,9 @@ jobs:
             Write-Host "::error::La PR de $env:BRANCHE n'a pas pu s'ouvrir : $((($refus | Out-String).Trim()) -replace '\s+', ' ')"
             exit 1
           }
+          # Le label range la PR dans les notes de version. Absent du dépôt, il ne doit pas arrêter la montée.
+          $numero = gh api "repos/$env:GITHUB_REPOSITORY/pulls?state=open&head=$($env:GITHUB_REPOSITORY_OWNER):$env:BRANCHE" --jq '.[0].number'
+          gh api "repos/$env:GITHUB_REPOSITORY/issues/$numero/labels" -f 'labels[]=deps' --silent
+          if ($LASTEXITCODE -ne 0) { Write-Host "::warning::Le label deps n'a pas pu être posé sur la PR." }
           gh workflow run tests.yml --ref $env:BRANCHE
           gh workflow run codeql.yml --ref $env:BRANCHE
