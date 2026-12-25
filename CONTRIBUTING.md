@@ -13,7 +13,8 @@ Français et tutoiement partout : interface, README, messages d'erreur, commenta
 ## Compiler et tester
 
 Il faut Rust, installé par [rustup](https://rustup.rs) (la version est dans `rust-toolchain.toml`), et Node.js (la
-version exacte est dans `.node-version`). Puis, dans le dossier du dépôt :
+version exacte est dans `.node-version`, ou à défaut dans `.github/workflows/tests.yml`, `node-version`). Puis, dans
+le dossier du dépôt :
 
 ```powershell
 rustup toolchain install
@@ -24,6 +25,28 @@ rustup toolchain install
 `tester.ps1` lance les contrôles et les tests de l'interface et du Rust ; `build.ps1` construit l'exe dans
 `.work\sortie\`. Les deux passent avant tout commit. Le contrôle des dépendances Rust (`cargo deny`, règles dans
 `deny.toml`) demande cargo-deny ; sans lui, `tester.ps1` saute ce contrôle et le dit, et la CI le fait.
+
+## Essayer une version
+
+`.\tools\essai-bac.ps1 -Zip <zip> -Ancien <zip de la version d'avant>` joue la version dans Windows Sandbox, sans
+toucher à ton poste : installation refusée puis acceptée, chaque page photographiée, réglage gardé, mise à jour,
+désinstallation, traces laissées. Il rend les contrôles manqués et garde ses preuves dans `.work\bac\` ; les photos
+restent à regarder. `-Montrer` joue tout à blanc, sans ouvrir le bac.
+
+Un parcours propre à l'appli s'écrit dans `tools\essai-bac-appli.ps1`, que l'appli garde pour elle, avec les gestes de
+`essai-bac-outils.ps1` :
+
+```powershell
+function Scenario-Appli {
+    $null = Aller 'Ma page'
+    $null = Cliquer '^Analyser$'
+    Verifier (Finir-Ecran 60) "l'analyse va au bout"
+    Capturer 'analyse'
+}
+```
+
+L'essai à blanc joue ce parcours sur ton poste. Les gestes communs n'y touchent à rien ; un geste écrit par toi (créer
+un fichier, changer le registre) se met derrière `if (-not $Montrer) { … }`.
 
 ## Dépanner l'exe
 
@@ -37,18 +60,21 @@ ancienne, ou pour la trace complète, lance l'exe en gardant sa sortie d'erreur 
 
 ```powershell
 $env:RUST_BACKTRACE = '1'
-$exe = "$env:USERPROFILE\.Aria-Nom\programme\Aria-Nom.exe"
+$nom = (git remote get-url origin) -replace '^.*/|\.git$'   # le nom du dépôt est celui de l'appli
+$exe = "$env:USERPROFILE\.$nom\programme\$nom.exe"
 Start-Process -FilePath $exe -RedirectStandardError "$env:TEMP\aria-panique.txt"
 ```
 
-Refais le geste qui ferme l'appli, puis lis `$env:TEMP\aria-panique.txt`.
+Refais le geste qui ferme l'appli, puis lis `$env:TEMP\aria-panique.txt`. Une appli élevée en permanence s'installe dans
+`$env:ProgramFiles\$nom\` : donne à `$exe` ce dossier-là.
 
 **Rejouer une commande sans cliquer.** Un exe compilé en débogage a les outils de développement de WebView2, que l'exe
 livré n'a pas. Une fois l'interface compilée (`.\build.ps1` le fait), lance-le dans un profil jetable :
 
 ```powershell
 cargo build --locked -p aria-appli --features custom-protocol
-.\tools\essai-profil.ps1 -Exe .\target\debug\aria-appli.exe -Nom Aria-Nom -Secrets @() -Secondes 0
+$nom = (git remote get-url origin) -replace '^.*/|\.git$'
+.\tools\essai-profil.ps1 -Exe .\target\debug\aria-appli.exe -Nom $nom -Secrets @() -Secondes 0
 ```
 
 Dans la fenêtre principale, Ctrl+Maj+I ouvre la console, où une commande se lance par
