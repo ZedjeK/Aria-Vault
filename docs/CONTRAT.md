@@ -208,7 +208,7 @@ Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne 
   supprime `programme\` une fois l'appli fermée ; une appli élevée en permanence retire son
   dossier de `%ProgramFiles%` en entier, sans passer par une copie de l'exe dans le profil. Les données restent, et l'appli dit où elles
   sont. Une case « Supprimer aussi mes données », décochée d'office, dit ce qui part (réglages, journal, sauvegardes,
-  secrets) et que cela ne se récupère pas ; cochée, la copie de fin efface tout `%USERPROFILE%\.Aria-<Nom>` une fois
+  secrets, et ce que l'appli range d'autre dans ce dossier, qu'elle déclare par `Appli::contenu_des_donnees`) et que cela ne se récupère pas ; cochée, la copie de fin efface tout `%USERPROFILE%\.Aria-<Nom>` une fois
   l'appli fermée, elle comprise. Le dossier commun `%USERPROFILE%\.Aria` n'est jamais touché. Une appli dont le
   dossier de données garde ce qui n'est pas à elle seule (une ancienne version reprise sur place, des modèles lourds)
   déclare les dossiers que l'effacement garde (`Appli::garder_a_l_effacement`, ou `Appli::garder_selon` quand ils
@@ -446,7 +446,8 @@ Ce que le socle ne fournit pas, et que l'appli fait elle-même :
 - **À tenir à jour** : `README.md`, `docs/FICHE.md`, `LICENCES-TIERS.txt`, `CHANGELOG.md`, `docs/releases/<tag>.md`.
 - **Dépendances Rust** : `cargo deny` (`deny.toml`) passe à chaque test : licences d'une liste explicite, aucune
   faille connue, crates.io et le dépôt modèle pour seules origines. La liste des crates de `LICENCES-TIERS.txt` est
-  générée par `.\tools\licences-rust.ps1` (cargo-about) ; `verifier-release.ps1` refuse une liste qui ne correspond
+  générée par `.\tools\licences-rust.ps1` (cargo-about), que « Monter le socle » lance aussi à chaque montée ; une autre
+  dépendance montée la demande à la main. `verifier-release.ps1` refuse une liste qui ne correspond
   plus à `Cargo.lock`. Il refuse de même une version citée qui n'est plus celle de l'interface ou de Rust ;
   `.\tools\licences-versions.ps1 -Corriger` la corrige, et la préparation d'une version le fait.
 - **Licences des composants embarqués** : tout ce que l'exe embarque (crates, paquets npm, polices, données) est sous

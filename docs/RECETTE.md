@@ -7,6 +7,10 @@ mesure ; une case qui ne se coche pas bloque la publication, ou se dit dans les 
 Fais-la de préférence sur un Windows neuf, sans outils de développement : Windows Sandbox (Windows Pro) ou une machine
 virtuelle.
 
+`.\tools\essai-bac.ps1` joue dans Windows Sandbox les cases qui se prouvent seules : installation, réglage gardé, mise à
+jour par le zip, désinstallation, clavier et 900 × 600 sur chaque page. Ses contrôles réussis cochent ces cases, photos
+regardées ; les autres restent à jouer.
+
 Dans Windows Sandbox, le contrôle intelligent des applications (Smart App Control) peut être actif même si ton poste
 l'a coupé, et bloque alors un exe non signé : le script d'essai le coupe, dans le bac seulement. Une recette jouée ainsi
 ne prouve rien pour un PC où il est actif.
@@ -48,9 +52,8 @@ Un tag `vX.Y.Z` ne se déplace plus : une remarque qui arrive après lui coûte 
 ## Promesse
 
 - [ ] Le critère de réussite de la fiche (ou l'objectif de la version) se vérifie, sur des données réelles.
-- [ ] Une tâche longue montre sa progression et s'annule ; la fenêtre ne fige pas. Dans une appli fraîchement créée :
-  Accueil, « Lancer une tâche de 10 s », changer de page pendant qu'elle tourne, revenir, « Annuler » ; le Journal
-  dit à quel pas elle s'est arrêtée.
+- [ ] Une tâche longue montre sa progression et s'annule ; la fenêtre ne fige pas. Lance la plus longue de l'appli,
+  change de page pendant qu'elle tourne, reviens, « Annuler » ; le Journal dit à quel pas elle s'est arrêtée.
 - [ ] Écran « en cours », si l'appli s'en sert : une opération qui dure couvre l'appli au bout d'une seconde ; la
   fenêtre se réduit et se déplace toujours ; Échap rend l'appli et l'opération va au bout ; un échec reste jusqu'à
   « Fermer ».
@@ -72,11 +75,11 @@ de certificat).
 Les valeurs de la ligne « Budget » de la fiche projet, relevées sur la prerelease. La taille de l'exe vient déjà de
 `BUILDINFO.txt`.
 
-- [ ] Mémoire au repos : l'appli lancée, sur l'Accueil, sans tâche en cours et sans y toucher pendant deux minutes ; la
-  mémoire de l'appli, processus WebView2 compris, relevée dans le Gestionnaire des tâches, est sous le budget de la
-  fiche.
-- [ ] Délai d'ouverture : du double clic sur l'exe à la fenêtre utilisable (l'Accueil affiché, un clic qui répond),
-  sur trois lancements ; le plus lent est sous le budget de la fiche.
+- [ ] Mémoire au repos : l'appli lancée, sur sa première page, sans tâche en cours et sans y toucher pendant deux
+  minutes ; la mémoire de l'appli, processus WebView2 compris, relevée dans le Gestionnaire des tâches, est sous le budget
+  de la fiche.
+- [ ] Délai d'ouverture : du double clic sur l'exe à la fenêtre utilisable (sa première page affichée, un clic qui
+  répond), sur trois lancements ; le plus lent est sous le budget de la fiche.
 - [ ] Fenêtre cachée : fond animé actif, la fenêtre réduite puis, pour une appli en arrière-plan, fermée vers la zone
   de notification ; sans tâche en cours, le processeur utilisé par l'appli, processus WebView2 compris, retombe près de
   zéro dans le Gestionnaire des tâches, sauf métier d'arrière-plan annoncé par la fiche.
@@ -109,7 +112,8 @@ La mise à jour depuis la version précédente ne s'essaie pas sur une prereleas
   permanence, son dossier de `Program Files`, avec l'accord de Windows) ; les données restent, et l'appli dit où elles
   sont. Quelques secondes après la fermeture, `cache\desinstallation` a disparu aussi.
 - [ ] « Désinstaller » avec « Supprimer aussi mes données » cochée : une fois l'appli fermée,
-  `%USERPROFILE%\.Aria-<Nom>` a disparu, et `%USERPROFILE%\.Aria` est intact.
+  `%USERPROFILE%\.Aria-<Nom>` a disparu, et `%USERPROFILE%\.Aria` est intact. Le dialogue a nommé tout ce qui part, ce que
+  l'appli range à elle compris (`Appli::contenu_des_donnees`).
 - [ ] Appli qui garde des dossiers (`Appli::garder_a_l_effacement`, `Appli::garder_selon`) : case cochée ou non, le bilan
   les nomme avec ce qu'ils contiennent et ne conseille pas de supprimer le dossier entier ; case cochée, ils sont
   toujours là une fois l'appli fermée.
@@ -166,7 +170,7 @@ Seulement ceux que l'appli active (fiche projet, « Modules en option »).
 - [ ] La fenêtre se déplace en l'attrapant n'importe où dans la bande du haut, chemin, pastilles et logo du menu
   compris ; un double clic l'agrandit, un autre la rend à sa taille.
 - [ ] Réduite au plus petit (900 × 600) puis en plein écran : rien ne déborde, aucune case n'est séparée de son texte,
-  aucune rangée de boutons ne se casse, sur l'Accueil, le Journal et les Paramètres.
+  aucune rangée de boutons ne se casse, sur chaque page de l'appli, Journal et Paramètres compris.
 
 ## Accessibilité
 
