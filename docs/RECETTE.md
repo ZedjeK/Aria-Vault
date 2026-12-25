@@ -142,6 +142,8 @@ Seulement ceux que l'appli active (fiche projet, « Modules en option »).
 - [ ] **Téléchargement vérifié** : un gros fichier coupé en route (réseau coupé, appli fermée) se dit ; relancé, il
   reprend là où il en était.
 - [ ] **Moteur local** : le moteur démarre, répond, et une mise à jour hors de la plage acceptée n'est pas proposée.
+  L'appli fermée pendant qu'il tourne, puis arrêtée par le Gestionnaire des tâches, ne laisse aucun processus derrière
+  elle.
 - [ ] **Droits administrateur** : chaque opération déclarée demande l'accord de Windows ; refuser ne casse rien ; le
   Journal note chaque essai.
 - [ ] **Bibliothèques livrées** (`Appli::dll_livrees`), sur un compte dont l'interface n'a pas les droits :

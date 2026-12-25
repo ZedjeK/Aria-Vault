@@ -241,9 +241,11 @@ try {
     Etape 'Clavier' {
         $null = Aller 'Paramètres'
         Activer-Fenetre
+        $avantTab = Dire-Clavier
         $vus = New-Object Collections.Generic.List[string]
         for ($i = 0; $i -lt 12; $i++) { $f = Avancer-Focus; if ($f -and -not $vus.Contains($f)) { $vus.Add($f) } }
         Verifier ($vus.Count -ge 5) 'Tab passe d''un élément à l''autre' ($vus -join ' > ')
+        if ($vus.Count -lt 5) { Garder-Clavier 'clavier-tab' $avantTab }
         $null = Cliquer '^Désinstaller$'
         Verifier (Attendre { @(Chercher '^Supprimer aussi mes données').Count -gt 0 }) 'le dialogue de désinstallation s''ouvre'
         Activer-Fenetre

@@ -78,7 +78,15 @@ Add-Type -Namespace AriaBac -Name Win -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
 [DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h);
 [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr h);
+[DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint fil, ref Saisie s);
 public struct Rect { public int Gauche, Haut, Droite, Bas; }
+public struct Saisie { public int Taille, Etat; public IntPtr Active, Clavier, Souris, Menu, Deplacee, Curseur; public Rect Zone; }
+// Ce que Windows dit de la fenêtre au premier plan : celle qui reçoit les touches, et si un menu les retient.
+public static Saisie LireSaisie() {
+    Saisie s = new Saisie(); s.Taille = Marshal.SizeOf(typeof(Saisie));
+    GetGUIThreadInfo(0, ref s);
+    return s;
+}
 // Met un processus en pause et le relance seul après ce délai, quoi que fasse le script entre-temps.
 public static string Suspendre(int id, int ms) {
     IntPtr h = OpenProcess(0x0800, false, id);
@@ -257,6 +265,36 @@ function Avancer-Focus {
     $limite = (Get-Date).AddSeconds(2); $f = Lire-Focus
     while (-not $Montrer -and (-not $f -or $f -eq $avant) -and (Get-Date) -lt $limite) { Start-Sleep -Milliseconds 100; $f = Lire-Focus }
     return $f
+}
+
+# Un élément en une ligne : son nom, son genre, sa classe et son processus.
+function Dire-Element($element) {
+    if ($null -eq $element) { return 'aucun' }
+    try {
+        $e = $element.Current
+        # WebView2 ne donne pas toujours le sien : 0, qui est l'inactivité du système, se lirait « Idle ».
+        $processus = if ($e.ProcessId) { (Get-Process -Id $e.ProcessId).Name } else { 'processus non dit' }
+        return "« $("$($e.Name)".Trim()) » ($($e.ControlType.ProgrammaticName -replace '^ControlType\.', ''), $($e.ClassName), $processus)"
+    }
+    catch { return "illisible : $($_.Exception.Message)" }
+}
+# Où vont les touches : la fenêtre au premier plan, celle que Windows sert, et l'élément que donne l'accessibilité.
+function Dire-Clavier {
+    if ($Montrer) { return 'non lu' }
+    $saisie = [AriaBac.Win]::LireSaisie()
+    $dire = { param($poignee) if ($poignee -eq [IntPtr]::Zero) { 'aucune' } else { try { Dire-Element ($uia::FromHandle($poignee)) } catch { "illisible : $($_.Exception.Message)" } } }
+    $actif = try { $uia::FocusedElement } catch { $null }
+    # 0x1C : un menu, le menu système ou un menu surgissant est ouvert, et garde les touches pour lui.
+    $menu = if ($saisie.Etat -band 0x1C) { ' ; un menu ouvert retient les touches' } else { '' }
+    return "premier plan $(& $dire ([AriaBac.Win]::GetForegroundWindow())) ; touches vers $(& $dire $saisie.Clavier) ; focus $(Dire-Element $actif)$menu"
+}
+# Un contrôle du clavier a manqué : le bilan garde de quoi dire si la touche s'est perdue ou si l'appli l'a ignorée. Rien
+# n'est rejoué : un second essai qui passe cacherait un vrai défaut.
+function Garder-Clavier([string]$nom, [string]$avant) {
+    $apres = Dire-Clavier
+    Noter "$nom, avant : $avant"
+    Noter "$nom, après : $apres"
+    Capturer "$nom-manque" -Secondes 0
 }
 
 # --- Agir -----------------------------------------------------------------------------------------------------------
