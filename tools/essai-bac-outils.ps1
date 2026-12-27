@@ -14,13 +14,15 @@ L'appli se pilote par l'accessibilité de Windows (UI Automation). Chaque détou
 - une case se coche par le focus puis Espace : son motif d'accessibilité change l'image sans prévenir l'appli ;
 - l'image arrive parfois longtemps après le contenu : une photo se reprend tant que la fenêtre est vide ;
 - un élément absent est un échec, jamais un contrôle réussi ;
-- la page se vide un instant quand la fenêtre se redessine : une lecture unique y verrait tout absent.
+- la page se vide un instant quand la fenêtre se redessine : une lecture unique y verrait tout absent ;
+- un geste d'accessibilité laisse parfois les touches à une fenêtre interne de WebView2 : elles se rendent à la page avant
+  chaque appui, et le bilan le dit.
 
 À blanc ($Montrer), aucun geste ne sort du dossier de résultats, et un contrôle se note sans verdict.
 #>
 #Requires -Version 5.1
 # Le script qui charge ce fichier pose : $Montrer, $Resultats, $bilan, $nomExe, $programme, $donnees, $exeInstalle,
-# $profilUtilisateur, $bureau, $elevee, $etapesVoulues et $boutonAssistant.
+# $profilUtilisateur, $bureau, $elevee, $etapesVoulues, $boutonAssistant et $assistantRevient.
 
 $utf8 = New-Object Text.UTF8Encoding $false
 
@@ -79,6 +81,12 @@ Add-Type -Namespace AriaBac -Name Win -MemberDefinition @'
 [DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h);
 [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr h);
 [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint fil, ref Saisie s);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder nom, int taille);
+[DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
+[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr processus);
+[DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+[DllImport("user32.dll")] static extern bool AttachThreadInput(uint moi, uint sien, bool lier);
+[DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr h);
 public struct Rect { public int Gauche, Haut, Droite, Bas; }
 public struct Saisie { public int Taille, Etat; public IntPtr Active, Clavier, Souris, Menu, Deplacee, Curseur; public Rect Zone; }
 // Ce que Windows dit de la fenêtre au premier plan : celle qui reçoit les touches, et si un menu les retient.
@@ -86,6 +94,13 @@ public static Saisie LireSaisie() {
     Saisie s = new Saisie(); s.Taille = Marshal.SizeOf(typeof(Saisie));
     GetGUIThreadInfo(0, ref s);
     return s;
+}
+public static string Classe(IntPtr h) { System.Text.StringBuilder nom = new System.Text.StringBuilder(256); GetClassName(h, nom, 256); return nom.ToString(); }
+// Donne les touches à cette fenêtre. Windows ne le permet qu'au fil qui la possède : le nôtre s'y lie le temps du geste.
+public static void DonnerTouches(IntPtr h) {
+    uint moi = GetCurrentThreadId(), sien = GetWindowThreadProcessId(h, IntPtr.Zero);
+    if (!AttachThreadInput(moi, sien, true)) return;
+    try { SetFocus(h); } finally { AttachThreadInput(moi, sien, false); }
 }
 // Met un processus en pause et le relance seul après ce délai, quoi que fasse le script entre-temps.
 public static string Suspendre(int id, int ms) {
@@ -326,8 +341,25 @@ function Dimensionner([int]$largeur, [int]$hauteur) {
     $null = [AriaBac.Win]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, [int]($largeur * $echelle), [int]($hauteur * $echelle), 0x44)
     Start-Sleep -Milliseconds 1200
 }
+# La fenêtre que Windows sert au clavier, et sa classe.
+function Lire-Clavier { $h = [AriaBac.Win]::LireSaisie().Clavier; return [pscustomobject]@{ Poignee = $h; Classe = [AriaBac.Win]::Classe($h) } }
+function Donner-ALaMere([IntPtr]$poignee) { [AriaBac.Win]::DonnerTouches([AriaBac.Win]::GetParent($poignee)); Start-Sleep -Milliseconds 150 }
+# Après un geste d'accessibilité, Windows sert parfois une fenêtre interne de WebView2, et la page n'entend plus rien. Les
+# touches reviennent à sa fenêtre mère, sans clic : le foyer de la page ne bouge pas. Toujours noté, jamais caché.
+function Rendre-Clavier {
+    $sert = Lire-Clavier
+    if ($sert.Classe -ne 'Chrome_RenderWidgetHostHWND') { return }
+    Donner-ALaMere $sert.Poignee
+    $issue = if ((Lire-Clavier).Classe -ne $sert.Classe) { 'rendues à la page avant l''appui' } else { 'pas rendues, l''appui risque de se perdre' }
+    Noter "les touches allaient à $($sert.Classe), fenêtre interne de WebView2 : $issue"
+}
 # Des touches, à la façon de SendKeys : '{TAB}', '{ESC}', ' '.
-function Appuyer([string]$touches, [int]$ms = 200) { if (-not $Montrer) { [Windows.Forms.SendKeys]::SendWait($touches); Start-Sleep -Milliseconds $ms } }
+function Appuyer([string]$touches, [int]$ms = 200) {
+    if ($Montrer) { return }
+    Rendre-Clavier
+    [Windows.Forms.SendKeys]::SendWait($touches)
+    Start-Sleep -Milliseconds $ms
+}
 function Actionner($element) {
     $motif = $null
     if ($element.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$motif)) { $motif.Invoke(); return }
@@ -426,6 +458,25 @@ function Basculer([string]$nom) {
 function Cocher([string]$nom) {
     if ((Lire-Case $nom) -match '^(On|True)') { return $true }
     return ((Basculer $nom) -and ($Montrer -or (Lire-Case $nom) -match '^(On|True)'))
+}
+# Échap doit fermer ce qui est ouvert : $ferme dit si c'est fait. Raté, l'échec compte et garde ses preuves, puis $bouton
+# referme : resté ouvert, le dialogue ferait tomber les contrôles suivants. La touche n'est jamais rejouée.
+function Fermer-ParEchap([string]$message, [scriptblock]$ferme, [string]$bouton, [string]$repere = 'clavier-echap') {
+    Activer-Fenetre
+    $avant = Dire-Clavier
+    Appuyer '{ESC}'
+    $obei = Attendre $ferme 10
+    Verifier $obei $message
+    if ($obei -and -not $Montrer) { return }
+    Garder-Clavier $repere $avant
+    # Un vrai clic : il rend aussi les touches à la page, si une fenêtre interne de WebView2 les retenait.
+    # Le plus bas de ce nom : la croix de la fenêtre s'appelle « Fermer » aussi.
+    $tous = @(Chercher-Actif $bouton | Sort-Object { $_.Current.BoundingRectangle.Top })
+    if ($tous.Count -gt 0 -and -not (& $ferme)) {
+        $c = $tous[-1].Current.BoundingRectangle
+        Cliquer-Point ([int]($c.X + $c.Width / 2)) ([int]($c.Y + $c.Height / 2))
+    }
+    Verifier (Attendre $ferme 10) "le bouton $bouton le referme, pour la suite"
 }
 function Aller([string]$page) { $ok = Cliquer "^$([regex]::Escape($page))`$" -Premier; Patienter 1; return $ok }
 # Met en pause un processus ou un service de Windows, repris seul après ce délai. L'écran « en cours » ne paraît qu'au
@@ -557,19 +608,31 @@ function Quitter-Appli {
     if (@(Lire-Processus).Count -gt 0) { Lancer $exeInstalle '--quitter' }
     Verifier (Sans-Processus) "l'appli se ferme par --quitter"
 }
-# Ouvre l'appli installée et rend le délai jusqu'à « interface montée », en secondes.
+# Ouvre l'appli installée et rend le délai jusqu'à « interface montée », en secondes. Un assistant qui revient est refermé.
 function Ouvrir-Appli([int]$secondes = 90) {
     $avant = Compter-Montee
     $chrono = [Diagnostics.Stopwatch]::StartNew()
     Lancer $exeInstalle
-    if ($Montrer) { return 0.0 }
-    while ((Compter-Montee) -le $avant -and $chrono.Elapsed.TotalSeconds -lt $secondes) { Start-Sleep -Milliseconds 50 }
-    return [Math]::Round($chrono.Elapsed.TotalSeconds, 2)
+    while (-not $Montrer -and (Compter-Montee) -le $avant -and $chrono.Elapsed.TotalSeconds -lt $secondes) { Start-Sleep -Milliseconds 50 }
+    $delai = if ($Montrer) { 0.0 } else { [Math]::Round($chrono.Elapsed.TotalSeconds, 2) }
+    if ($assistantRevient) { Passer-Assistant 30 }
+    return $delai
 }
 # L'assistant de premier lancement cache le menu : fermé, puis le menu relu. Sans ce menu, un contrôle d'absence
 # réussirait sans rien prouver.
 function Passer-Assistant([int]$secondes = 90) {
-    if (Attendre { @(Chercher-Actif $boutonAssistant).Count -gt 0 } $secondes) { $null = Cliquer $boutonAssistant }
+    if (Attendre { @(Chercher-Actif $boutonAssistant).Count -gt 0 } $secondes) {
+        $null = Cliquer $boutonAssistant
+        # Juste après le montage, la page peut perdre ce clic. Un seul autre, et noté : un bouton qui n'obéit qu'au
+        # second doit se voir.
+        if (-not (Attendre { @(Chercher-Actif '^Paramètres$').Count -gt 0 } 10)) {
+            $reste = @(Chercher-Actif $boutonAssistant)
+            if ($reste.Count -gt 0) {
+                Noter "clic sans effet sur $boutonAssistant, l'assistant est encore là : second clic"
+                try { Actionner $reste[-1] } catch { Noter "second clic impossible : $($_.Exception.Message)" }
+            }
+        }
+    }
     Exiger (Attendre { @(Chercher-Actif '^Paramètres$').Count -gt 0 } 30) "le menu se lit, assistant fermé"
 }
 # De l'exe du zip à l'appli relancée depuis son dossier. $raccourci : coche aussi la case du raccourci du Bureau.

@@ -26,6 +26,7 @@ définir, au choix :
     function Scenario-Ancienne { … }     version d'avant ouverte : y mettre des données
     function Scenario-MiseAJour { … }    après la mise à jour : les retrouver
     $boutonAssistant = '^Plus tard$'     si l'assistant de l'appli ne se ferme pas par « Passer »
+    $assistantRevient = $true            s'il peut revenir à chaque ouverture : le kit le referme, sans compter un échec
     $tracesAdmises = 'expression'        ce que l'appli annonce laisser hors de son dossier
 
 À blanc, ce fichier tourne sur le poste : tout geste qui n'est pas de essai-bac-outils.ps1 y passe derrière
@@ -58,6 +59,7 @@ try {
     $elevee = [bool]$passage.elevee
     $etapesVoulues = @($passage.etapes | Where-Object { $_ })
     $boutonAssistant = '^Passer$'
+    $assistantRevient = $false
     $tracesAdmises = '^$'
 
     # À blanc, un faux poste dans les résultats : un geste oublié n'atteindrait pas le vrai.
@@ -235,7 +237,8 @@ try {
         $vitesse = Lire-Case '^Rapide'
         Verifier ($vitesse -match '^(On|True)') 'elle retrouve la vitesse' $vitesse
         # Cherché une fois la page lue : dans une fenêtre encore vide, il serait absent aussi.
-        Verifier (@(Chercher $boutonAssistant).Count -eq 0) "l'assistant ne revient pas"
+        if ($assistantRevient) { Noter "l'assistant de l'appli peut revenir : son retour n'est pas jugé" }
+        else { Verifier (@(Chercher $boutonAssistant).Count -eq 0) "l'assistant ne revient pas" }
     }
 
     Etape 'Clavier' {
@@ -248,9 +251,7 @@ try {
         if ($vus.Count -lt 5) { Garder-Clavier 'clavier-tab' $avantTab }
         $null = Cliquer '^Désinstaller$'
         Verifier (Attendre { @(Chercher '^Supprimer aussi mes données').Count -gt 0 }) 'le dialogue de désinstallation s''ouvre'
-        Activer-Fenetre
-        Appuyer '{ESC}'
-        Verifier (Attendre { @(Chercher-Actif '^Paramètres$').Count -gt 0 -and @(Chercher '^Supprimer aussi mes données').Count -eq 0 } 10) 'Échap le ferme'
+        Fermer-ParEchap 'Échap le ferme' { @(Chercher-Actif '^Paramètres$').Count -gt 0 -and @(Chercher '^Supprimer aussi mes données').Count -eq 0 } '^Annuler$'
     }
 
     Etape 'Appli' { Jouer-Scenario 'Scenario-Appli' }
@@ -288,7 +289,8 @@ try {
             $perdues = @($ancien | Where-Object { $lus -notcontains $_ })
             Verifier ($ancien.Count -gt 0 -and $perdues.Count -eq 0) 'le journal garde ses lignes' "$($ancien.Count) lignes, $($perdues.Count) perdues"
             Verifier ((Lire-Cible $lien) -eq $exeInstalle) 'le raccourci lance toujours le programme installé' (Lire-Cible $lien)
-            Exiger (Attendre { @(Chercher-Actif '^Paramètres$').Count -gt 0 } 60) 'le menu se lit, sans repasser par l''assistant'
+            if ($assistantRevient) { Passer-Assistant 30 }
+            else { Exiger (Attendre { @(Chercher-Actif '^Paramètres$').Count -gt 0 } 60) 'le menu se lit, sans repasser par l''assistant' }
             Capturer '07-apres'
             Jouer-Scenario 'Scenario-MiseAJour'
         }

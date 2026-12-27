@@ -192,16 +192,17 @@ Mesurer avant de régler ; rien ne travaille pour l'affichage quand personne ne 
   - **Décompresser d'abord** : le zip se décompresse en entier (clic droit, « Extraire tout ») avant de lancer l'exe.
     Lancé depuis l'aperçu du zip de l'Explorateur, l'exe ne s'installe pas : il demande de décompresser d'abord. Le
     README et les notes de chaque version le disent en toutes lettres (« décompresse d'abord le zip »).
-- **Mises à jour** : lire `releases/latest` du dépôt de l'appli (au lancement si le réglage le permet, ou par
-  « Vérifier maintenant » dans les Paramètres), proposer, ne télécharger que depuis cette release
-  sur `github.com` en HTTPS, vérifier la taille (plafonnée) et le SHA-256, plafonner aussi la taille décompressée,
-  garder l'ancienne version, ne rien installer sans accord. Une recherche qui échoue au lancement se note au journal,
-  sans rien montrer. Une version d'essai (`X.Y.Z-essai.N`) se voit proposer la
-  version publiée qu'elle prépare, et jamais une autre version d'essai. Une appli occupée (une partie, un calcul) peut
-  refuser de se mettre à jour : le socle lui demande avant le téléchargement, puis juste avant d'installer
-  (`Appli::empecher_mise_a_jour`), et le dialogue montre sa raison. Elles remplacent l'exe dans `programme\`. L'empreinte
-  prouve que le téléchargement est intact, pas d'où il vient : la provenance repose sur le compte de l'auteur, les
-  releases immuables et l'attestation jointe, et le README le dit dans « Limites à connaître ».
+- **Mises à jour** : lire `releases/latest` du dépôt de l'appli (au lancement, puis une fois par jour pour une appli qui
+  reste en fond, si le réglage le permet, décision 0025 ; ou par « Vérifier maintenant » dans les Paramètres), proposer,
+  ne télécharger que depuis cette release sur `github.com` en HTTPS, vérifier la taille (plafonnée) et le SHA-256,
+  plafonner aussi la taille décompressée, garder l'ancienne version, ne rien installer sans accord. Une recherche qui
+  échoue d'elle-même se note au journal, sans rien montrer ; en fond, elle se refait l'heure suivante, et une série
+  d'échecs n'y laisse qu'une ligne. Une version d'essai (`X.Y.Z-essai.N`) se voit proposer la version publiée qu'elle
+  prépare, et jamais une autre version d'essai. Une appli occupée (une partie, un calcul) peut refuser de se mettre à
+  jour : le socle lui demande avant le téléchargement, puis juste avant d'installer (`Appli::empecher_mise_a_jour`), et
+  le dialogue montre sa raison. Elles remplacent l'exe dans `programme\`. L'empreinte prouve que le téléchargement est
+  intact, pas d'où il vient : la provenance repose sur le compte de l'auteur, les releases immuables et l'attestation
+  jointe, et le README le dit dans « Limites à connaître ».
 - **Désinstallation** : un bouton « Désinstaller » dans les Paramètres retire tout ce que l'appli a écrit hors de
   son dossier de données (démarrage automatique, raccourci du Bureau s'il pointe vers elle, association de fichiers
   qu'elle a posée, et ce que l'appli a posé d'autre, qu'elle déclare par `Appli::a_la_desinstallation`), puis

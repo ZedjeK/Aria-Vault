@@ -67,7 +67,7 @@ de certificat).
 - [ ] Chaque connexion sortante de la fiche projet est essayée en vrai, depuis l'exe de la prerelease, sur le service
   réel ou son environnement de test : une requête qui aboutit.
 - [ ] Pour chacune, une erreur provoquée (jeton faux, réseau coupé) se dit dans la ligne d'état et au journal, sans
-  fermer l'appli et sans afficher de secret. La recherche d'une mise à jour au lancement ne se dit qu'au journal.
+  fermer l'appli et sans afficher de secret. La recherche automatique d'une mise à jour ne se dit qu'au journal.
 - [ ] À la fin de la recette, le Journal n'a aucune ligne « plantage ».
 
 ## Budget

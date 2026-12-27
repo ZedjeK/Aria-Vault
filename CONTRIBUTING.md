@@ -45,6 +45,17 @@ function Scenario-Appli {
 }
 ```
 
+Un dialogue que la touche Échap doit fermer se juge par `Fermer-ParEchap`, avec ce qui prouve qu'il est
+fermé et le nom de son bouton. Si la touche reste sans effet, l'échec compte, le bilan dit où allaient les touches, et le
+bouton referme pour que la suite se joue :
+
+```powershell
+Fermer-ParEchap 'Échap ferme le dialogue de renommage' { @(Chercher '^Renommer$').Count -eq 0 } '^Annuler$'
+```
+
+Envoie les touches par `Appuyer`. Dans une appli au socle v2.23.0 ou plus ancien, un geste d'accessibilité les laisse
+parfois à une fenêtre interne de WebView2 : `Appuyer` les rend d'abord à la page, et le bilan le note.
+
 L'essai à blanc joue ce parcours sur ton poste. Les gestes communs n'y touchent à rien ; un geste écrit par toi (créer
 un fichier, changer le registre) se met derrière `if (-not $Montrer) { … }`.
 

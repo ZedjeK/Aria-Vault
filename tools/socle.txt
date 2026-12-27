@@ -38,6 +38,7 @@ docs/decisions/0021-fichiers-du-socle-par-la-montee.md
 docs/decisions/0022-journal-sans-nom-de-fichier.md
 docs/decisions/0023-corbeille-vaut-copie.md
 docs/decisions/0024-ecran-en-cours.md
+docs/decisions/0025-mises-a-jour-en-fond.md
 docs/logo.svg
 docs/decisions/LISEZ-MOI.md
 docs/releases/LISEZ-MOI.md
