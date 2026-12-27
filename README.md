@@ -191,7 +191,8 @@ raccourci du Bureau s'il existe et le dossier `programme\`.
 ## Mises à jour
 
 Au lancement, l'appli regarde s'il existe une nouvelle version : une seule requête, vers la page des versions de ce
-dépôt sur GitHub, sans rien qui t'identifie. Une case des paramètres coupe cette recherche.
+dépôt sur GitHub, sans rien qui t'identifie. À partir de la version qui suivra la 0.9.3, si elle reste dans son icône
+près de l'horloge, elle regarde ensuite une fois par jour. Une case des paramètres coupe cette recherche.
 
 Quand une version plus récente existe, un bandeau « Mise à jour disponible » s'affiche en haut de la fenêtre ; « Voir »
 ouvre le détail et les notes de version. Rien ne se télécharge ni ne s'installe sans ton clic sur « Installer la mise à

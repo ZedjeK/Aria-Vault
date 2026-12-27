@@ -33,13 +33,15 @@ Chaque membre de l'équipe utilise l'authentification à plusieurs facteurs sur 
 Aria Vault n'envoie aucune donnée à son auteur ni à un tiers : aucune télémétrie. Ses connexions sortantes sont
 listées une à une dans [docs/FICHE.md](FICHE.md) et dans le README ; pour toute appli de la famille :
 
-- au lancement, une requête à `api.github.com` pour chercher une nouvelle version : elle ne transmet que le nom et la
-  version de l'appli (GitHub voit aussi, comme pour toute requête, l'adresse IP) ; une case des paramètres la coupe ;
+- au lancement, puis une fois par jour pour une appli qui reste en fond, comme celle-ci, une requête à
+  `api.github.com` pour chercher une nouvelle version : elle ne transmet que le nom et la version de l'appli (GitHub voit
+  aussi, comme pour toute requête, l'adresse IP) ; une case des paramètres la coupe ;
 - le téléchargement d'une mise à jour depuis `github.com`, seulement sur un clic de l'utilisateur.
 
 Privacy: this program sends no telemetry and no user data. Its outgoing connections are listed one by one in
-docs/FICHE.md; every app of the family checks GitHub for updates at startup (sending only the app name and version;
-this can be turned off in the settings) and downloads an update only on the user's click.
+docs/FICHE.md; every app of the family checks GitHub for updates at startup, and then once a day when it stays in the
+background, as this one does (sending only the app name and version; this can be turned off in the settings), and
+downloads an update only on the user's click.
 
 ## Comportement de l'appli
 

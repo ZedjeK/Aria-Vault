@@ -10,11 +10,14 @@ sont dans `docs/releases/`.
 - Pendant une opération que tu attends (certificat, sauvegarde demandée, restauration, import, reprise de la 0.8.x,
   premier démarrage d'un nouveau Vaultwarden), l'appli montre un écran « en cours ». « Continuer en arrière-plan »
   rend la main sans rien arrêter, et un échec y reste avec sa raison.
+- Rangée dans son icône, l'appli cherche aussi une nouvelle version une fois par jour, et plus seulement à son
+  lancement ; une recherche qui échoue se refait l'heure suivante. La même case des Paramètres coupe tout.
 
 ### Corrigé
 
 - Les opérations du coffre ne proposent plus « Annuler » : aucune ne pouvait s'arrêter en route.
 - Le journal ne note plus le dossier d'un ancien coffre que tu importes.
+- Avec le Narrateur de Windows, le clavier répond de nouveau après un bouton actionné ou un dialogue fermé.
 
 ## 0.9.3
 
