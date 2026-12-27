@@ -42,3 +42,4 @@ Une décision ne se réécrit pas : une nouvelle page la remplace, et l'ancienne
 | [0022](0022-journal-sans-nom-de-fichier.md) | Le journal ne nomme pas les fichiers de l'utilisateur |
 | [0023](0023-corbeille-vaut-copie.md) | La corbeille de Windows vaut copie, quand elle garde vraiment |
 | [0024](0024-ecran-en-cours.md) | Une opération que l'utilisateur attend peut couvrir toute l'appli |
+| [0025](0025-mises-a-jour-en-fond.md) | Une appli qui reste en fond cherche une mise à jour une fois par jour |
