@@ -117,7 +117,9 @@ Tout ce qui suit est fourni par le socle : l'appli l'active ou le règle, elle n
   n'a pas pu reprendre. Une appli qui garde son dossier `.Aria-<Nom>` reprend sur place : la copie laisse de côté
   `sauvegardes\`, `cache\` et `programme\`. Ce que l'ancienne version laisse ensuite (son exe, ses fichiers, ses
   dossiers ailleurs, ses entrées de démarrage) se range depuis les Paramètres, avec l'accord de l'utilisateur, dans
-  `sauvegardes\ancienne-version-<date>\` : rien n'est supprimé, et rien ne se range tant qu'elle tourne.
+  `sauvegardes\ancienne-version-<date>\` : rien n'est supprimé, et rien ne se range tant qu'elle tourne. Ce dossier
+  s'efface ensuite depuis les Paramètres, par un second accord qui dit ce qui part et que c'est définitif ; jamais de
+  lui-même. Une appli élevée en permanence ne l'efface pas : l'utilisateur le fait à la main.
 - **Diagnostic** : la page « Journal » a un bouton « Exporter le diagnostic » qui copie dans le presse-papiers la
   version, le build, les versions de Windows et de WebView2, les réglages et les 50 dernières lignes du journal. Aucun
   secret, aucun envoi réseau ; le chemin du profil y devient `%USERPROFILE%`. Le formulaire de bug du dépôt demande ce

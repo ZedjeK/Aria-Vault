@@ -65,6 +65,11 @@ un fichier, changer le registre) se met derrière `if (-not $Montrer) { … }`.
 profil jetable, avec de fausses clés à la place de celles du coffre de Windows. Une appli sans secret passe
 `-Secrets @()`. L'appli installée peut rester ouverte pendant l'essai, à partir du socle v2.20.0.
 
+**Essayer sans rien afficher.** `.\tools\essai-sourdine.ps1 -Commande '<ligne de commande>'` joue n'importe quel essai sur
+un bureau de Windows à part, invisible : ni fenêtre, ni clavier pris, pendant que tu fais autre chose. À la fin, il ferme
+ce que l'essai a laissé ouvert, et le dit. Le menu de l'icône de notification et les durées lues dans la fenêtre s'essaient
+quand même à l'écran : son aide dit pourquoi.
+
 **L'appli se ferme sans rien dire.** L'exe est compilé avec `panic = "abort"`. Depuis le socle v2.5.0, une panique
 laisse une ligne « plantage » au journal (message et endroit du code) et une boîte de Windows. Pour une version plus
 ancienne, ou pour la trace complète, lance l'exe en gardant sa sortie d'erreur :

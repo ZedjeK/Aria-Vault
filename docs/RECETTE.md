@@ -99,7 +99,10 @@ La mise à jour depuis la version précédente ne s'essaie pas sur une prereleas
 - [ ] Pour la première version sur le socle : à la première ouverture après la reprise (ou à la suivante, si
   l'assistant s'ouvrait), la fenêtre propose d'elle-même de ranger l'ancienne version, une seule fois ; les Paramètres
   montrent ensuite ce qui reste ; « Ranger l'ancienne version » le déplace dans `sauvegardes\ancienne-version-<date>\`,
-  l'appli et ses données marchent toujours après, et le panneau disparaît.
+  l'appli et ses données marchent toujours après, et il ne reste au panneau que « Effacer l'ancienne version ».
+- [ ] Pour la première version sur le socle : « Effacer l'ancienne version » dit ce qui part, la place et que c'est
+  définitif ; « Annuler » n'efface rien ; après l'accord, le dossier n'est plus dans `sauvegardes\`, les autres
+  sauvegardes y sont toujours, l'appli et ses données marchent, et le panneau disparaît.
 
 ## Journal, restauration et désinstallation
 
